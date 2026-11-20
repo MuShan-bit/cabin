@@ -1,5 +1,3 @@
-import { prepareArrivalSound } from './audio/arrival'
-import { currentTrack, type Track, toggleTrack } from './audio/soundscape'
 import { daylightAt } from './scene/sun'
 import type { RoomController, Subject } from './scene/types'
 import { localTime, watchLocalTime } from './time'
@@ -11,29 +9,9 @@ import { getElement, getElements } from './ui/dom'
 const stage = getElement('#stage'),
   detail = getElement('#detail'),
   panel = getElement('#panel-content')
-const ambient = getElement<HTMLButtonElement>('#ambient')
 let room: RoomController | undefined
 let previousFocus: HTMLElement | null = null
 drawIcons()
-function syncSound() {
-  const track = currentTrack()
-  ambient.setAttribute('aria-pressed', String(!!track))
-  ambient.setAttribute('aria-label', track ? '关闭环境音' : '开启环境音')
-  for (const button of getElements('[data-track]')) {
-    const on = track === button.dataset.track
-    button.textContent = on ? '暂停' : '播放'
-    button.classList.toggle('on', on)
-    button.setAttribute('aria-pressed', String(on))
-  }
-}
-async function play(track: Track) {
-  try {
-    await toggleTrack(track)
-  } catch {
-    getElement('#status').textContent = '当前浏览器无法播放环境音'
-  }
-  syncSound()
-}
 function openPanel(subject: Subject) {
   const item = content[subject]
   if (detail.inert)
@@ -50,7 +28,6 @@ function openPanel(subject: Subject) {
   detail.setAttribute('aria-hidden', 'false')
   detail.dataset.open = subject
   getElement('#close-detail').focus({ preventScroll: true })
-  syncSound()
 }
 const calendar = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full' })
 function updateClockPanel(now: Date) {
@@ -78,16 +55,10 @@ function closePanel() {
   detail.setAttribute('aria-hidden', 'true')
   previousFocus?.focus({ preventScroll: true })
 }
-detail.addEventListener('click', (event) => {
-  if (!(event.target instanceof Element)) return
-  const button = event.target.closest('button')
-  if (button?.dataset.track) void play(button.dataset.track as Track)
-})
 getElement('#close-detail').onclick = closePanel
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closePanel()
 })
-ambient.onclick = () => void play(currentTrack() ?? 'breeze')
 for (const button of getElements('#home,#reset'))
   button.onclick = () => {
     closePanel()
@@ -123,7 +94,6 @@ const markers = pins.map(({ id, label, x, y }) => {
   return button
 })
 async function start() {
-  const arrivalSound = prepareArrivalSound()
   try {
     const { mountRoom } = await import('./scene/room')
     room = await mountRoom(
@@ -158,7 +128,7 @@ async function start() {
     for (const pin of getElements<HTMLButtonElement>('.fixture-pin')) pin.hidden = true
     getElement('#status').textContent = '当前为静态预览'
   }
-  await finishArrival(getElement('#arrival'), arrivalSound)
+  await finishArrival(getElement('#arrival'))
   stage.inert = false
 }
 void start()

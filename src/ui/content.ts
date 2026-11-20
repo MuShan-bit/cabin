@@ -41,9 +41,8 @@ export const content = {
   music: {
     art: 'headphones',
     title: '房间电台',
-    intro: '挑一段声音，陪你在小屋里待一会儿。',
-    body: () =>
-      '<div class="track"><div><strong>窗边晚风</strong><small>微风与缓慢的和弦</small></div><button class="play-track" data-track="breeze">播放</button></div><div class="track"><div><strong>夜雨</strong><small>雨声与低音旋律</small></div><button class="play-track" data-track="rain">播放</button></div>',
+    intro: '挂起耳机，让思绪在小屋里歇一会儿。',
+    body: () => '<p>窗外的晚风、远处的灯火，都是写代码间隙的小小陪伴。</p>',
   },
   clock: {
     art: '',

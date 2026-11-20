@@ -1,4 +1,11 @@
 @import "tailwindcss";
+@font-face {
+  font-family: "Cabin Arrival";
+  src: url("/fonts/ma-shan-zheng-title.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 @theme {
   --color-amber: #ffc387;
 }
@@ -109,9 +116,6 @@ body[data-light="night"] .poster {
   color: #ffe0ba;
   background-color: #49413a;
 }
-.tool[aria-pressed="true"] {
-  color: #ffc489;
-}
 i[data-icon] svg {
   width: 17px;
   height: 17px;
@@ -215,38 +219,13 @@ i[data-icon] svg {
   color: #cec5ba;
   margin: 7px 0 13px;
 }
-#detail details,
-.track {
+#detail details {
   padding: 10px 0;
   border-top: 1px solid #f4dcc024;
 }
-#detail summary,
-.track strong {
+#detail summary {
   font-size: 14px;
   color: #eee1d1;
-}
-.track {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-}
-.track small {
-  display: block;
-  font-size: 12px;
-  color: #c1b7a9;
-  margin-top: 3px;
-}
-.play-track {
-  background: #49392d;
-  border: 1px solid #dca36f40;
-  color: #ffd0a0;
-  border-radius: 7px;
-  padding: 5px 9px;
-  font-size: 13px;
-}
-.play-track.on {
-  background: #785437;
 }
 #arrival {
   background: #17191e;
@@ -267,26 +246,12 @@ i[data-icon] svg {
   top: 50%;
   transform: translateY(-50%);
 }
-body:has(#arrival.title:not(.done)) #visual {
-  transform: translateX(14vw) scale(0.79);
-}
-#visual {
-  transition: transform 0.58s cubic-bezier(0.22, 0.7, 0.23, 1);
-}
 @media (max-width: 650px) {
   .arrival-type {
     top: 23%;
   }
-  body:has(#arrival.title:not(.done)) #visual {
-    transform: translateY(8svh) scale(0.93);
-  }
   #arrival.title {
     background: linear-gradient(160deg, #18191ec9, transparent 65%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #visual {
-    transition: none;
   }
 }
 #arrival.done {

@@ -1,7 +1,6 @@
-import type { prepareArrivalSound } from '../audio/arrival'
 import { context2D } from './dom'
 
-const fadeMs = 420
+const fadeMs = 1100
 const holdMs = 2000
 const scatterMs = 840
 const colors = ['#f6eee3', '#f6b178'] as const
@@ -16,7 +15,7 @@ function drawTitle() {
   mask.height = Math.ceil(height * ratio)
   const ink = context2D(mask)
   ink.scale(ratio, ratio)
-  ink.font = `850 ${fontSize}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif`
+  ink.font = `400 ${fontSize}px "Cabin Arrival","Kaiti SC","STKaiti",serif`
   ink.textBaseline = 'middle'
   ink.fillStyle = colors[0]
   ink.fillText('木杉的', 2, fontSize * 1.22)
@@ -45,10 +44,8 @@ function drawTitle() {
   return { mask, width, height, ratio, step, particles }
 }
 
-export async function finishArrival(
-  layer: HTMLElement,
-  sound: ReturnType<typeof prepareArrivalSound>,
-) {
+export async function finishArrival(layer: HTMLElement) {
+  await document.fonts.load('400 86px "Cabin Arrival"', '木杉的数字小屋').catch(() => {})
   const { mask, width, height, ratio, step, particles } = drawTitle()
   const canvas = document.createElement('canvas')
   canvas.width = mask.width
@@ -62,16 +59,16 @@ export async function finishArrival(
   layer.classList.add('title')
   layer.replaceChildren(canvas)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let playedExit = false
   await new Promise<void>((resolve) => {
-    const start = performance.now()
-    sound.cue('appear')
+    let start: number | undefined
     function frame(now: number) {
+      start ??= now
       const elapsed = now - start
       const scatter = Math.max(0, Math.min(1, (elapsed - fadeMs - holdMs) / scatterMs))
       ink.clearRect(0, 0, width, height)
       if (scatter === 0 || reduced) {
-        ink.globalAlpha = Math.min(1, elapsed / fadeMs) * (1 - scatter)
+        const fade = Math.min(1, elapsed / fadeMs)
+        ink.globalAlpha = fade * fade * (3 - 2 * fade) * (1 - scatter)
         ink.drawImage(mask, 0, 0, width, height)
       } else {
         const blend = Math.min(1, scatter / 0.14)
@@ -91,16 +88,11 @@ export async function finishArrival(
           )
         }
       }
-      if (scatter > 0 && !playedExit) {
-        playedExit = true
-        if (scatter < 0.5) sound.cue('disperse')
-      }
       if (scatter < 1) requestAnimationFrame(frame)
       else resolve()
     }
     requestAnimationFrame(frame)
   })
-  sound.dispose()
   layer.classList.add('done')
   window.setTimeout(() => layer.remove(), 300)
 }
