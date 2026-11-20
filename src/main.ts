@@ -1,3 +1,4 @@
+import { prepareArrivalSound } from './audio/arrival'
 import { currentTrack, type Track, toggleTrack } from './audio/soundscape'
 import type { LightMode, RoomController, Subject } from './scene/types'
 import { localTime, watchLocalTime } from './time'
@@ -131,6 +132,7 @@ const markers = pins.map(({ id, label, x, y }) => {
   return button
 })
 async function start() {
+  const arrivalSound = prepareArrivalSound()
   try {
     const { mountRoom } = await import('./scene/room')
     room = await mountRoom(
@@ -165,7 +167,7 @@ async function start() {
     for (const pin of getElements<HTMLButtonElement>('.fixture-pin')) pin.hidden = true
     getElement('#status').textContent = '当前为静态预览'
   }
-  await finishArrival(getElement('#arrival'))
+  await finishArrival(getElement('#arrival'), arrivalSound)
   stage.inert = false
 }
 void start()

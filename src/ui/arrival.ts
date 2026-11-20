@@ -1,98 +1,106 @@
+import type { prepareArrivalSound } from '../audio/arrival'
 import { context2D } from './dom'
 
-const title = '木杉的数字小屋'
-const storageKey = 'mushan-cabin:seen-title'
+const fadeMs = 420
+const holdMs = 2000
+const scatterMs = 840
+const colors = ['#f6eee3', '#f6b178'] as const
 
-function firstVisit() {
-  try {
-    return localStorage.getItem(storageKey) !== '1'
-  } catch {
-    return true
-  }
-}
-
-/** Sample the glyphs themselves so the same particles form and leave each character. */
-async function playTitle(layer: HTMLElement) {
-  const width = Math.min(window.innerWidth, 1060)
-  const size = Math.min(88, Math.floor(width / 8.4))
-  const height = size * 3
+function drawTitle() {
+  const fontSize = Math.min(86, Math.max(34, Math.round(window.innerWidth * 0.064)))
+  const width = Math.min(window.innerWidth * 0.92, fontSize * 7.6),
+    height = fontSize * 3.6
+  const ratio = Math.min(window.devicePixelRatio, 2)
   const mask = document.createElement('canvas')
-  mask.width = width
-  mask.height = height
+  mask.width = Math.ceil(width * ratio)
+  mask.height = Math.ceil(height * ratio)
   const ink = context2D(mask)
-  ink.font = `700 ${size}px "PingFang SC", system-ui, sans-serif`
-  ink.textAlign = 'center'
+  ink.scale(ratio, ratio)
+  ink.font = `850 ${fontSize}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif`
   ink.textBaseline = 'middle'
-  ink.fillText(title, width / 2, height / 2)
-  const { data } = ink.getImageData(0, 0, width, height)
-  const points: { x: number; y: number; dx: number; dy: number }[] = []
-  const step = Math.max(2, Math.round(size / 29))
-  for (let y = 0; y < height; y += step)
+  ink.fillStyle = colors[0]
+  ink.fillText('木杉的', 2, fontSize * 1.22)
+  ink.fillStyle = colors[1]
+  ink.fillText('数字小屋', 2, fontSize * 2.37)
+
+  const data = ink.getImageData(0, 0, mask.width, mask.height).data
+  const step = Math.max(2, Math.floor(fontSize / 25))
+  const particles = []
+  for (let y = 0; y < height; y += step) {
     for (let x = 0; x < width; x += step) {
-      if (data[(y * width + x) * 4 + 3] < 105) continue
-      const direction = Math.random() * Math.PI * 2,
-        distance = size * (0.18 + Math.random() * 0.93)
-      points.push({
+      const alpha =
+        data[(Math.floor(y * ratio) * mask.width + Math.floor(x * ratio)) * 4 + 3] / 255
+      if (alpha < 0.16) continue
+      particles.push({
         x,
         y,
-        dx: Math.cos(direction) * distance,
-        dy: Math.sin(direction) * distance,
+        alpha,
+        color: y < fontSize * 1.8 ? colors[0] : colors[1],
+        travel: fontSize * (0.18 + Math.random() * 1.35),
+        rise: fontSize * (Math.random() - 0.78),
+        delay: 0.22 * (1 - x / (fontSize * 4.2)) + 0.1 * Math.random(),
       })
     }
-  const canvas = document.createElement('canvas'),
-    ratio = Math.min(devicePixelRatio, 2)
-  canvas.width = width * ratio
-  canvas.height = height * ratio
+  }
+  return { mask, width, height, ratio, step, particles }
+}
+
+export async function finishArrival(
+  layer: HTMLElement,
+  sound: ReturnType<typeof prepareArrivalSound>,
+) {
+  const { mask, width, height, ratio, step, particles } = drawTitle()
+  const canvas = document.createElement('canvas')
+  canvas.width = mask.width
+  canvas.height = mask.height
   canvas.style.width = `${width}px`
   canvas.style.height = `${height}px`
+  canvas.className = 'arrival-type'
+  const ink = context2D(canvas)
+  ink.scale(ratio, ratio)
+  layer.setAttribute('aria-label', '木杉的数字小屋')
   layer.classList.add('title')
-  layer.setAttribute('aria-label', title)
   layer.replaceChildren(canvas)
-  const context = context2D(canvas)
-  context.scale(ratio, ratio)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let playedExit = false
   await new Promise<void>((resolve) => {
     const start = performance.now()
+    sound.cue('appear')
     function frame(now: number) {
-      const progress = Math.min((now - start) / 1000, 1)
-      const dispersion =
-        progress < 0.28
-          ? (1 - progress / 0.28) ** 2
-          : Math.max(0, (progress - 0.72) / 0.28) ** 2
-      context.clearRect(0, 0, width, height)
-      context.globalAlpha = 1 - dispersion
-      if (reduced) {
-        context.drawImage(mask, 0, 0)
-        context.globalCompositeOperation = 'source-in'
-        context.fillStyle = '#ffe0b8'
-        context.fillRect(0, 0, width, height)
-        context.globalCompositeOperation = 'source-over'
+      const elapsed = now - start
+      const scatter = Math.max(0, Math.min(1, (elapsed - fadeMs - holdMs) / scatterMs))
+      ink.clearRect(0, 0, width, height)
+      if (scatter === 0 || reduced) {
+        ink.globalAlpha = Math.min(1, elapsed / fadeMs) * (1 - scatter)
+        ink.drawImage(mask, 0, 0, width, height)
       } else {
-        context.fillStyle = '#ffdbac'
-        for (const p of points)
-          context.fillRect(
-            p.x + p.dx * dispersion,
-            p.y + p.dy * dispersion,
-            step - 0.35,
-            step - 0.35,
+        const blend = Math.min(1, scatter / 0.14)
+        if (blend < 1) {
+          ink.globalAlpha = 1 - blend
+          ink.drawImage(mask, 0, 0, width, height)
+        }
+        for (const p of particles) {
+          const t = Math.max(0, (scatter - p.delay) / (1 - p.delay))
+          ink.globalAlpha = p.alpha * blend * (1 - t) ** 1.45
+          ink.fillStyle = p.color
+          ink.fillRect(
+            p.x + p.travel * t * t,
+            p.y + p.rise * t,
+            step * (1 - t * 0.55),
+            step * (1 - t * 0.55),
           )
+        }
       }
-      if (progress < 1) requestAnimationFrame(frame)
+      if (scatter > 0 && !playedExit) {
+        playedExit = true
+        if (scatter < 0.5) sound.cue('disperse')
+      }
+      if (scatter < 1) requestAnimationFrame(frame)
       else resolve()
     }
     requestAnimationFrame(frame)
   })
-}
-
-export async function finishArrival(layer: HTMLElement) {
-  if (firstVisit()) {
-    await playTitle(layer)
-    try {
-      localStorage.setItem(storageKey, '1')
-    } catch {
-      /* Storage can be unavailable in private browsing. */
-    }
-  }
+  sound.dispose()
   layer.classList.add('done')
   window.setTimeout(() => layer.remove(), 300)
 }

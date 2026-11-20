@@ -288,7 +288,41 @@ i[data-icon] svg {
   transition: opacity 0.28s;
 }
 #arrival.title {
-  background: #18191ed9;
+  background: linear-gradient(
+    90deg,
+    #18191eef 0%,
+    #18191ec2 24%,
+    #18191e38 48%,
+    transparent 72%
+  );
+}
+.arrival-type {
+  position: absolute;
+  left: clamp(22px, 7vw, 128px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+body:has(#arrival.title:not(.done)) #visual {
+  transform: translateX(14vw) scale(0.79);
+}
+#visual {
+  transition: transform 0.58s cubic-bezier(0.22, 0.7, 0.23, 1);
+}
+@media (max-width: 650px) {
+  .arrival-type {
+    top: 23%;
+  }
+  body:has(#arrival.title:not(.done)) #visual {
+    transform: translateY(8svh) scale(0.93);
+  }
+  #arrival.title {
+    background: linear-gradient(160deg, #18191ec9, transparent 65%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #visual {
+    transition: none;
+  }
 }
 #arrival.done {
   opacity: 0;
