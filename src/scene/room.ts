@@ -162,54 +162,42 @@ export async function mountRoom(
       !(obj.material instanceof THREE.MeshStandardMaterial)
     )
       return
-    const materials: THREE.MeshStandardMaterial[] = Array.isArray(obj.material)
-      ? obj.material
-      : [obj.material]
-    obj.castShadow = !materials.every(
-      (m) => m.transparent || /E011|E007|E008/.test(m.name),
-    )
+    const mat = obj.material
+    obj.castShadow = !mat.transparent && !/E011|E007|E008/.test(mat.name)
     obj.receiveShadow = true
-    for (const mat of materials) {
-      if (mat.name === 'E026_Display_LiveTexture') {
-        paintTime = bindClockFace(mat)
-        paintTime(initialTime)
-      }
-      if (mat.name === 'E028_AmberOpalDiffuser') diffuser = mat
-      if (mat.name === 'E029_Display_LiveTexture') {
-        mat.color.set(0x30484d)
-        mat.emissive.set(0xffffff)
-        mat.emissiveMap = displayTexture()
-        mat.emissiveIntensity = 0.94
-        mat.roughness = 0.72
-        mat.needsUpdate = true
-      }
-      if (mat.name.includes('Sunset city panorama')) {
-        windowMat = mat
-        bindWindowView(mat, rooflines, solarVector, daySky, nightSky, cloudTime)
-      }
-      if (mat.name.startsWith('E002 | Mineral')) wallFalloff(mat, false)
-      if (mat.name.startsWith('E003 | Mineral')) wallFalloff(mat, true)
-      if (/^E0(15|17|18|19|20|21|22)/.test(mat.name)) windowLight(mat)
-      if (mat.name.startsWith('E015') && mat.map) mat.color.multiplyScalar(1.6)
-      if (mat.name.includes('Brushed midnight cotton')) mat.color.multiplyScalar(1.7)
-      if (mat.transparent) mat.depthWrite = false
+    if (mat.name === 'E026_Display_LiveTexture') {
+      paintTime = bindClockFace(mat)
+      paintTime(initialTime)
     }
+    if (mat.name === 'E028_AmberOpalDiffuser') diffuser = mat
+    if (mat.name === 'E029_Display_LiveTexture') {
+      mat.color.set(0x30484d)
+      mat.emissive.set(0xffffff)
+      mat.emissiveMap = displayTexture()
+      mat.emissiveIntensity = 0.94
+      mat.roughness = 0.72
+      mat.needsUpdate = true
+    }
+    if (mat.name.includes('Sunset city panorama')) {
+      windowMat = mat
+      bindWindowView(mat, rooflines, solarVector, daySky, nightSky, cloudTime)
+    }
+    if (mat.name.startsWith('E002 | Mineral')) wallFalloff(mat, false)
+    if (mat.name.startsWith('E003 | Mineral')) wallFalloff(mat, true)
+    if (/^E0(15|17|18|19|20|21|22)/.test(mat.name)) windowLight(mat)
+    if (mat.name.startsWith('E015') && mat.map) mat.color.multiplyScalar(1.6)
+    if (mat.name.includes('Brushed midnight cotton')) mat.color.multiplyScalar(1.7)
+    if (mat.transparent) mat.depthWrite = false
     const object = interactionFor(assetId(obj))
     obj.userData.corner = object
     pickables.push(obj)
     if (object && object !== 'window') {
-      for (const material of materials) {
-        if (
-          material.emissive &&
-          material.emissive.getHex() === 0 &&
-          !hoverMaterials.has(material)
-        ) {
-          hoverMaterials.set(material, {
-            object,
-            base: material.emissive.clone(),
-            amount: 0,
-          })
-        }
+      if (mat.emissive.getHex() === 0 && !hoverMaterials.has(mat)) {
+        hoverMaterials.set(mat, {
+          object,
+          base: mat.emissive.clone(),
+          amount: 0,
+        })
       }
     }
   })

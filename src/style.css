@@ -6,9 +6,6 @@
   font-weight: 400;
   font-display: swap;
 }
-@theme {
-  --color-amber: #ffc387;
-}
 :root {
   font-family:
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;

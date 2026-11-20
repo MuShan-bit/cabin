@@ -125,7 +125,6 @@ async function start() {
       },
     )
     syncTime(new Date())
-    stage.classList.add('ready')
   } catch (error) {
     console.warn('小屋使用静态预览', error)
     stage.classList.add('fallback')
