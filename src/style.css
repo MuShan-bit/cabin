@@ -1,3 +1,4 @@
+@import "tailwindcss/utilities.css" layer(utilities);
 :root {
   color-scheme: dark;
   --base: #17191b;
@@ -7,7 +8,7 @@
   --line: rgba(244, 227, 209, 0.12);
   --side: clamp(24px, 5.4vw, 96px);
   font-family:
-    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   font-synthesis: none;
 }
 * {
@@ -56,7 +57,7 @@ span[data-icon] svg {
   height: 1em;
 }
 body:before {
-  content: '';
+  content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -120,7 +121,7 @@ nav {
   color: var(--text);
 }
 .nav-link.active:after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: 16px;
   left: calc(50% - 9px);
@@ -171,7 +172,7 @@ nav {
   position: relative;
 }
 .switch:before {
-  content: '';
+  content: "";
   width: 5px;
   height: 5px;
   position: absolute;
@@ -181,14 +182,14 @@ nav {
   background: #bbb9b2;
   transition: 0.2s;
 }
-.sound-button[aria-pressed='true'] .switch {
+.sound-button[aria-pressed="true"] .switch {
   background: #597869;
 }
-.sound-button[aria-pressed='true'] .switch:before {
+.sound-button[aria-pressed="true"] .switch:before {
   transform: translateX(7px);
   background: #bfedc3;
 }
-.sound-button[aria-pressed='true'] .bars i {
+.sound-button[aria-pressed="true"] .bars i {
   animation: pulse 0.75s alternate infinite;
 }
 .bars i:nth-child(2n) {
@@ -294,7 +295,7 @@ p {
   margin-right: -2.5%;
 }
 .stage:before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0 -2% 1%;
   z-index: -1;
@@ -304,7 +305,7 @@ p {
     radial-gradient(ellipse at 72% 45%, #526a6621, transparent 54%);
 }
 .stage:after {
-  content: '';
+  content: "";
   position: absolute;
   z-index: -2;
   inset: 1% 0;
@@ -330,11 +331,11 @@ p {
   opacity: 0;
   pointer-events: none;
 }
-body[data-light='night'] .poster {
+body[data-light="night"] .poster {
   filter: brightness(0.55) saturate(0.8) hue-rotate(330deg)
     drop-shadow(0 18px 14px #05080c);
 }
-body[data-light='day'] .poster {
+body[data-light="day"] .poster {
   filter: brightness(1.17) saturate(0.8) drop-shadow(0 18px 14px #09090880);
 }
 #canvas-slot,
@@ -388,7 +389,7 @@ body[data-light='day'] .poster {
 }
 .pin i:before,
 .pin i:after {
-  content: '';
+  content: "";
   position: absolute;
   top: 4px;
   left: 0;
@@ -1077,7 +1078,7 @@ dialog[open] {
     display: none;
   }
 }
-body[data-light='night'] .stage:before {
+body[data-light="night"] .stage:before {
   background:
     radial-gradient(ellipse at 40% 65%, #ad6e321b, transparent 54%),
     radial-gradient(ellipse at 70% 47%, #3f609d33, transparent 59%);

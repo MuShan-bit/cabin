@@ -1,9 +1,10 @@
 // Locally synthesized soundscapes start only after a visitor presses play.
-let context,
-  bus,
-  voices = [],
-  timer
-let active = null
+export type Track = 'breeze' | 'rain'
+let context: AudioContext
+let bus: GainNode | null = null
+let voices: AudioScheduledSourceNode[] = []
+let timer: number | undefined
+let active: Track | null = null
 const tracks = {
   breeze: [
     [146.83, 220, 277.18, 329.63],
@@ -27,14 +28,16 @@ function stop() {
   for (const voice of voices) {
     try {
       voice.stop(now + 0.55)
-    } catch {}
+    } catch {
+      /* A completed note may have stopped already. */
+    }
   }
   setTimeout(() => old.disconnect(), 650)
   bus = null
   voices = []
 }
 export const currentTrack = () => active
-export async function toggleTrack(name = 'breeze') {
+export async function toggleTrack(name: Track = 'breeze') {
   const stopping = name === active
   stop()
   active = stopping ? null : name
@@ -64,6 +67,7 @@ export async function toggleTrack(name = 'breeze') {
     noise.connect(filter).connect(bus)
     noise.start()
     voices.push(noise)
+    const output = bus
     let measure = 0
     const play = () => {
       const now = context.currentTime,
@@ -77,7 +81,7 @@ export async function toggleTrack(name = 'breeze') {
         envelope.gain.setValueAtTime(0, start)
         envelope.gain.linearRampToValueAtTime(0.095, start + 0.9)
         envelope.gain.exponentialRampToValueAtTime(0.0001, start + 6.6)
-        osc.connect(envelope).connect(bus)
+        osc.connect(envelope).connect(output)
         osc.start(start)
         osc.stop(start + 6.7)
         voices.push(osc)

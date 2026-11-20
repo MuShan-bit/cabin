@@ -3,15 +3,23 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "bun@1.2.0",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "dev": "bun --bun vite --host 127.0.0.1",
+    "check": "bun --bun tsc --noEmit && biome check .",
+    "format": "biome check --write .",
+    "build": "bun run check && bun --bun vite build",
+    "preview": "bun --bun vite preview --host 127.0.0.1"
   },
   "dependencies": {
     "three": "0.180.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.3.8",
+    "@tailwindcss/vite": "4.1.18",
+    "@types/three": "0.180.0",
+    "tailwindcss": "4.1.18",
+    "typescript": "5.9.3",
     "vite": "6.4.6"
   }
 }
