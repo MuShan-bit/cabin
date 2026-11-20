@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#151719" />
+    <meta
+      name="description"
+      content="暮山的互动三维小屋。在窗边看日落，探索工作台、灵感书架与房间电台。"
+    />
+    <link rel="icon" href="/art/cabin.png" />
+    <title>暮山小屋 · 个人数字空间</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body data-light="dusk">
+    <header class="header">
+      <div class="header-inner">
+        <a class="brand" href="#" aria-label="暮山小屋首页"
+          ><img src="/art/cabin.png" alt="" /><strong>暮山小屋</strong></a
+        >
+        <nav aria-label="主导航">
+          <a href="#room" class="nav-link active" data-nav="room">我的小屋</a
+          ><a href="#collection" class="nav-link" data-nav="collection"
+            >房间索引</a
+          ><button class="nav-link" data-open="about">关于屋主</button>
+        </nav>
+        <button
+          id="ambient"
+          class="sound-button"
+          aria-pressed="false"
+          aria-label="开启环境音"
+        >
+          <span class="bars" aria-hidden="true"
+            ><i></i><i></i><i></i><i></i><i></i></span
+          ><span>环境音</span><i class="switch"></i>
+        </button>
+      </div>
+    </header>
+    <main class="page">
+      <section id="room" class="hero" aria-label="互动小屋">
+        <div class="hero-copy">
+          <div class="status"><i></i>小屋开放中</div>
+          <h1>
+            暮山的<br /><em>数字小屋</em
+            ><span class="title-period" aria-hidden="true"></span>
+          </h1>
+          <p>写代码，收集灵感，也喜欢看日落。<br />欢迎走进我的一方小天地。</p>
+          <button class="primary" id="explore" aria-label="进入小屋">
+            <span data-icon="compass"></span>进入小屋
+          </button>
+        </div>
+        <div id="stage" class="stage" aria-label="可拖动旋转、缩放的三维卧室">
+          <div class="stage-floor"></div>
+          <div id="visual">
+            <img
+              class="poster"
+              src="/art/room-poster.webp"
+              alt="暖橙色窗光与青绿色墙面环绕的等距卧室"
+            />
+            <div id="canvas-slot"></div>
+            <div class="pins" aria-label="房间物件">
+              <button
+                class="pin"
+                data-object="desk"
+                style="left: 68%; top: 48%"
+                aria-label="打开工作台"
+              >
+                <i></i><span>工作台</span>
+              </button>
+              <button
+                class="pin"
+                data-object="books"
+                style="left: 47%; top: 32%"
+                aria-label="打开灵感书架"
+              >
+                <i></i><span>灵感书架</span>
+              </button>
+              <button
+                class="pin"
+                data-object="music"
+                style="left: 80%; top: 34%"
+                aria-label="打开房间电台"
+              >
+                <i></i><span>房间电台</span>
+              </button>
+            </div>
+          </div>
+          <div class="scene-hud">
+            <div class="mode-picker" aria-label="房间光照">
+              <button data-mode="day" aria-label="白昼" title="白昼">
+                <span data-icon="sun"></span><b>白昼</b>
+              </button>
+              <button
+                data-mode="dusk"
+                class="selected"
+                aria-label="黄昏"
+                title="黄昏"
+              >
+                <span data-icon="sunset"></span><b>黄昏</b>
+              </button>
+              <button data-mode="night" aria-label="夜晚" title="夜晚">
+                <span data-icon="moon"></span><b>夜晚</b>
+              </button>
+            </div>
+            <button
+              class="reset"
+              id="reset"
+              title="复位视角"
+              aria-label="复位视角"
+            >
+              <span data-icon="reset"></span>
+            </button>
+          </div>
+          <button class="exit-focus" id="exit-focus">
+            <span data-icon="close"></span>退出漫游
+          </button>
+          <span class="spark s1"></span><span class="spark s2"></span
+          ><span class="spark s3"></span>
+          <div class="floor-hint">
+            <span data-icon="mouse"></span
+            ><span id="hint"
+              >拖动旋转<span class="mid">·</span
+              ><span class="wheel-hint">滚轮缩放</span
+              ><span class="pinch-hint">双指缩放</span
+              ><span class="mid">·</span>点击物件</span
+            >
+          </div>
+        </div>
+      </section>
+      <section id="collection" class="collection">
+        <div class="section-title">
+          <span class="section-mark" data-icon="grid"></span>
+          <h2>房间索引</h2>
+          <span class="line"></span>
+        </div>
+        <div class="cards">
+          <button class="object-card desk" data-open="desk">
+            <span class="object-art"
+              ><img src="/art/computer.png" alt="" /></span
+            ><span><b>工作台</b><small>作品与实验</small></span
+            ><span class="card-action" data-icon="plus"></span>
+          </button>
+          <button class="object-card books" data-open="books">
+            <span class="object-art"><img src="/art/books.png" alt="" /></span
+            ><span><b>灵感书架</b><small>笔记与收藏</small></span
+            ><span class="card-action" data-icon="plus"></span>
+          </button>
+          <button class="object-card music" data-open="music">
+            <span class="object-art"
+              ><img src="/art/headphones.png" alt="" /></span
+            ><span><b>房间电台</b><small>声音与日常</small></span
+            ><span class="card-action" data-icon="plus"></span>
+          </button>
+        </div>
+      </section>
+    </main>
+    <dialog id="detail" aria-labelledby="panel-title">
+      <div class="panel-inner">
+        <button
+          class="panel-close"
+          aria-label="关闭"
+          data-icon="close"
+        ></button>
+        <div id="panel-content"></div>
+      </div>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
