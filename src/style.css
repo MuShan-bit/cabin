@@ -51,7 +51,7 @@ body[data-light="night"] #stage {
     radial-gradient(ellipse at 68% 43%, #283747 0, #191c28 55%, #12141c);
 }
 #visual {
-  inset: max(59px, 8svh) 2vw 5svh;
+  inset: 0;
 }
 #canvas-slot canvas {
   display: block;
@@ -349,9 +349,6 @@ i[data-icon] svg {
     min-width: 27px;
     padding: 0 5px;
   }
-  #visual {
-    inset: 62px 1vw 5svh;
-  }
   #detail {
     top: 64px;
     right: 10px;
@@ -400,4 +397,8 @@ i[data-icon] svg {
   letter-spacing: -0.04em;
   color: #ffd39f;
   font-variant-numeric: tabular-nums;
+}
+.inspecting .pin {
+  opacity: 0;
+  pointer-events: none;
 }

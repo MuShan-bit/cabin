@@ -4,6 +4,8 @@ export type Interaction = Subject | 'window' | 'lamp'
 export interface RoomController {
   toggleFixture(fixture: 'window' | 'lamp'): void
   setTime(date: Date): void
+  inspect(subject: Subject): void
+  releaseFocus(): void
   reset(): void
   changeLight(mode: LightMode): void
 }

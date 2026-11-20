@@ -50,6 +50,10 @@ function openPanel(subject: Subject) {
   const art = item.art ? `<img class="panel-art" src="/art/${item.art}.png" alt="">` : ''
   panel.innerHTML = `${art}<h2 id="panel-title">${item.title}</h2>${item.intro ? `<p>${item.intro}</p>` : ''}${item.body()}`
   if (subject === 'clock') updateClockPanel(new Date())
+  if (!detail.inert && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    panel.animate([{ opacity: 0.1 }, { opacity: 1 }], { duration: 250 })
+  stage.classList.add('inspecting')
+  getElement('#pins').inert = true
   detail.inert = false
   detail.setAttribute('aria-hidden', 'false')
   detail.dataset.open = subject
@@ -71,6 +75,9 @@ const stopClock = watchLocalTime((now) => {
 import.meta.hot?.dispose(stopClock)
 function closePanel() {
   if (detail.inert) return
+  room?.releaseFocus()
+  stage.classList.remove('inspecting')
+  getElement('#pins').inert = false
   delete detail.dataset.open
   detail.inert = true
   detail.setAttribute('aria-hidden', 'true')
@@ -115,7 +122,11 @@ const markers = pins.map(({ id, label, x, y }) => {
   if (id === 'window' || id === 'lamp') {
     button.classList.add('fixture-pin')
     button.onclick = () => room?.toggleFixture(id)
-  } else button.onclick = () => openPanel(id)
+  } else
+    button.onclick = () => {
+      if (room) room.inspect(id)
+      else openPanel(id)
+    }
   getElement('#pins').append(button)
   return button
 })
@@ -126,6 +137,10 @@ async function start() {
       getElement('#canvas-slot'),
       markers,
       openPanel,
+      () => {
+        closePanel()
+        room?.reset()
+      },
       (fixture, active) => {
         const label =
           fixture === 'window'
@@ -151,5 +166,6 @@ async function start() {
     getElement('#status').textContent = '当前为静态预览'
   }
   await finishArrival(getElement('#arrival'))
+  stage.inert = false
 }
 void start()

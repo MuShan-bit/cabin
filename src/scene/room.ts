@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { rigBlinds } from './blinds'
+import { createCameraDirector } from './camera'
 import { bindClockFace } from './clock'
 import { lighting } from './lighting'
 import { createSurfaceEffects } from './materials'
@@ -24,6 +25,7 @@ export async function mountRoom(
   host: HTMLElement,
   pins: HTMLElement[],
   onOpen: (subject: Subject) => void,
+  onReset: () => void,
   onFixture: (fixture: 'window' | 'lamp', active: boolean) => void,
 ): Promise<RoomController> {
   const renderer = new THREE.WebGLRenderer({
@@ -126,7 +128,6 @@ export async function mountRoom(
   let windowMat: THREE.MeshStandardMaterial | undefined,
     mode = (document.body.dataset.light ?? 'dusk') as LightMode,
     lightMoving = true,
-    resetting = false,
     dirty = true
   const gltf = await new GLTFLoader().loadAsync('/models/room.glb')
   gltf.scene.updateMatrixWorld(true)
@@ -209,18 +210,13 @@ export async function mountRoom(
   })
   const projected = new THREE.Vector3(),
     hoverColor = new THREE.Color(0.042, 0.022, 0.009)
+  const director = createCameraDirector(camera, controls, home, startVector)
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight
     if (!w || !h) return
     renderer.setSize(w, h, false)
-    const aspect = w / h,
-      verticalSize = Math.max(6.14, 8.55 / aspect)
-    camera.left = (-verticalSize * aspect) / 2
-    camera.right = -camera.left
-    camera.top = verticalSize / 2
-    camera.bottom = -camera.top
-    camera.updateProjectionMatrix()
+    director.resize(w, h)
     dirty = true
   }
   new ResizeObserver(resize).observe(host)
@@ -231,14 +227,14 @@ export async function mountRoom(
     hover: Interaction | null = null,
     hoverMoving = false
   const pointers = new Set()
-  function objectAt(event: PointerEvent): Interaction | null {
+  function objectAt(event: PointerEvent): THREE.Object3D | undefined {
     const box = canvas.getBoundingClientRect()
     pointer.set(
       ((event.clientX - box.left) / box.width) * 2 - 1,
       (-(event.clientY - box.top) / box.height) * 2 + 1,
     )
     ray.setFromCamera(pointer, camera)
-    return ray.intersectObjects(pickables, false)[0]?.object.userData.corner ?? null
+    return ray.intersectObjects(pickables, false)[0]?.object
   }
   function highlight(id: Interaction | null) {
     if (id !== hover) hoverMoving = true
@@ -249,21 +245,29 @@ export async function mountRoom(
   canvas.addEventListener('pointerdown', (e) => {
     pointers.add(e.pointerId)
     pressed = pointers.size === 1 ? { x: e.clientX, y: e.clientY } : null
-    resetting = false
   })
   canvas.addEventListener('pointermove', (e) => {
     if (pressed) {
+      if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 4)
+        director.interrupt()
       canvas.style.cursor = 'grabbing'
       return
     }
-    if (e.pointerType === 'mouse') highlight(objectAt(e))
+    if (e.pointerType === 'mouse') highlight(objectAt(e)?.userData.corner ?? null)
   })
   canvas.addEventListener('pointerup', (e) => {
     pointers.delete(e.pointerId)
     if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5) {
-      const id = objectAt(e)
+      const hit = objectAt(e)
+      const id: Interaction | undefined = hit?.userData.corner
       if (id === 'window' || id === 'lamp') toggleFixture(id)
-      else if (id) onOpen(id)
+      else if (id) {
+        const book =
+          id === 'books' && hit && assetId(hit) >= 53
+            ? new THREE.Box3().setFromObject(hit).getCenter(new THREE.Vector3())
+            : undefined
+        inspect(id, book)
+      }
     }
     pressed = null
     highlight(null)
@@ -287,30 +291,19 @@ export async function mountRoom(
     transitionTime = 0
     lightMoving = true
   }
-  function reset() {
-    resetting = true
-    controls.update()
+  function inspect(subject: Subject, point?: THREE.Vector3) {
+    director.inspect(subject, point)
+    onOpen(subject)
   }
-  canvas.addEventListener('keydown', (e) => {
-    const s = new THREE.Spherical().setFromVector3(
-      camera.position.clone().sub(controls.target),
-    )
-    if (e.key === 'ArrowLeft') s.theta -= 0.09
-    else if (e.key === 'ArrowRight') s.theta += 0.09
-    else if (e.key === 'ArrowUp') s.phi -= 0.06
-    else if (e.key === 'ArrowDown') s.phi += 0.06
-    else if (e.key === '+' || e.key === '=')
-      camera.zoom = Math.min(controls.maxZoom, camera.zoom * 1.12)
-    else if (e.key === '-') camera.zoom = Math.max(controls.minZoom, camera.zoom / 1.12)
-    else if (e.key === '0') reset()
-    else return
-    e.preventDefault()
-    camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(s))
-    camera.updateProjectionMatrix()
-    controls.update()
-    dirty = true
+  canvas.addEventListener('wheel', () => director.interrupt(), { passive: true })
+  canvas.addEventListener('keydown', (event) => {
+    if (event.key === '0') {
+      event.preventDefault()
+      onReset()
+      return
+    }
+    if (director.key(event)) dirty = true
   })
-  const goal = home.clone().add(startVector)
   let last = performance.now(),
     transitionTime = 0,
     visible = true
@@ -324,20 +317,7 @@ export async function mountRoom(
     last = now
     if (document.hidden || !visible) return
     const t = reduced ? 1 : 1 - Math.exp(-dt * 6)
-    if (resetting) {
-      camera.position.lerp(goal, t)
-      controls.target.lerp(home, t)
-      camera.zoom += (1 - camera.zoom) * t
-      camera.updateProjectionMatrix()
-      dirty = true
-      if (camera.position.distanceTo(goal) < 0.006 && Math.abs(camera.zoom - 1) < 0.002) {
-        camera.position.copy(goal)
-        controls.target.copy(home)
-        camera.zoom = 1
-        camera.updateProjectionMatrix()
-        resetting = false
-      }
-    }
+    if (director.tick(now)) dirty = true
     controls.update()
     if (lightMoving) {
       const desiredClosure = closed ? 1 : 0
@@ -409,7 +389,9 @@ export async function mountRoom(
   mode = (document.body.dataset.light ?? 'dusk') as LightMode
   render(performance.now())
   return {
-    reset,
+    reset: director.reset,
+    inspect,
+    releaseFocus: director.release,
     toggleFixture,
     setTime(date) {
       paintTime?.(date)
