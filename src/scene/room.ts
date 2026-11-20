@@ -2,13 +2,17 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-
+import { rigBlinds } from './blinds'
 import { lighting } from './lighting'
 import { createSurfaceEffects } from './materials'
+import { assetId, interactionFor } from './objects'
+import { installStripLights } from './strip-lights'
 import { displayTexture, shadowTexture } from './textures'
 import type { Interaction, LightMode, RoomController, Subject } from './types'
 
 const anchorPoints = {
+  window: [-2.72, 2.45, 0.26],
+  lamp: [-1.63, 1.4, -2.41],
   desk: [0.09, 1.76, -2.2],
   books: [-2.22, 1.86, -2.02],
   music: [1.11, 2.61, -2.57],
@@ -18,7 +22,7 @@ export async function mountRoom(
   host: HTMLElement,
   pins: HTMLElement[],
   onOpen: (subject: Subject) => void,
-  onCycle: () => void,
+  onFixture: (fixture: 'window' | 'lamp', active: boolean) => void,
 ): Promise<RoomController> {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -123,6 +127,13 @@ export async function mountRoom(
     resetting = false,
     dirty = true
   const gltf = await new GLTFLoader().loadAsync('/models/room.glb')
+  gltf.scene.updateMatrixWorld(true)
+  const setClosure = rigBlinds(gltf.scene)
+  const setStripLights = installStripLights(gltf.scene)
+  let lampOn = true,
+    closed = false,
+    closure = 0
+  let diffuser: THREE.MeshStandardMaterial | undefined
   const { sunWash, nightSky, daySky, gradeSky, windowLight, wallFalloff } =
     createSurfaceEffects()
   const pickables: THREE.Mesh[] = [],
@@ -131,7 +142,11 @@ export async function mountRoom(
       { object: Interaction; base: THREE.Color; amount: number }
     >()
   gltf.scene.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return
+    if (
+      !(obj instanceof THREE.Mesh) ||
+      !(obj.material instanceof THREE.MeshStandardMaterial)
+    )
+      return
     const materials: THREE.MeshStandardMaterial[] = Array.isArray(obj.material)
       ? obj.material
       : [obj.material]
@@ -140,6 +155,7 @@ export async function mountRoom(
     )
     obj.receiveShadow = true
     for (const mat of materials) {
+      if (mat.name === 'E028_AmberOpalDiffuser') diffuser = mat
       if (mat.name === 'E029_Display_LiveTexture') {
         mat.color.set(0x30484d)
         mat.emissive.set(0xffffff)
@@ -159,25 +175,7 @@ export async function mountRoom(
       if (mat.name.includes('Brushed midnight cotton')) mat.color.multiplyScalar(1.7)
       if (mat.transparent) mat.depthWrite = false
     }
-    let ancestor: THREE.Object3D | null = obj,
-      id = 0
-    while (ancestor && !id) {
-      const m = ancestor.name.match(/^E(\d{3})/)
-      if (m) id = Number(m[1])
-      ancestor = ancestor.parent
-    }
-    const object =
-      id >= 24 && id <= 33
-        ? 'desk'
-        : id === 23 || id >= 53 || [16, 37, 38, 39, 40, 43, 44, 45, 46].includes(id)
-          ? 'books'
-          : id === 35 || id === 36
-            ? 'music'
-            : id >= 17 && id <= 21
-              ? 'about'
-              : id >= 6 && id <= 11
-                ? 'window'
-                : null
+    const object = interactionFor(assetId(obj))
     obj.userData.corner = object
     pickables.push(obj)
     if (object && object !== 'window') {
@@ -257,7 +255,7 @@ export async function mountRoom(
     pointers.delete(e.pointerId)
     if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5) {
       const id = objectAt(e)
-      if (id === 'window') onCycle()
+      if (id === 'window' || id === 'lamp') toggleFixture(id)
       else if (id) onOpen(id)
     }
     pressed = null
@@ -275,6 +273,13 @@ export async function mountRoom(
     dirty = true
   })
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  function toggleFixture(fixture: 'window' | 'lamp') {
+    if (fixture === 'window') closed = !closed
+    else lampOn = !lampOn
+    onFixture(fixture, fixture === 'window' ? closed : lampOn)
+    transitionTime = 0
+    lightMoving = true
+  }
   function reset() {
     resetting = true
     controls.update()
@@ -328,24 +333,37 @@ export async function mountRoom(
     }
     controls.update()
     if (lightMoving) {
+      const desiredClosure = closed ? 1 : 0
+      closure += (desiredClosure - closure) * t
+      if (Math.abs(desiredClosure - closure) < 0.002) closure = desiredClosure
+      setClosure(closure)
+      const transmission = 1 - 0.93 * closure
       const l = lighting[mode]
       transitionTime += dt
       for (const [light, intensity, color] of [
         [hemi, l.sky, l.skyColor],
         [key, l.key, l.keyColor],
-        [sun, l.sun, l.sunColor],
-        [lamp, l.lamp],
+        [sun, l.sun * transmission, l.sunColor],
+        [lamp, lampOn ? l.lamp : 0],
         [screen, l.screen],
       ] as const) {
         light.intensity += (intensity - light.intensity) * t
         if (color) light.color.lerp(colorTarget.setHex(color), t)
       }
       nightSky.value += ((mode === 'night' ? 1 : 0) - nightSky.value) * t
+      setStripLights(nightSky.value)
+      underbed.intensity = 0.8 + 2.4 * nightSky.value
+      if (diffuser)
+        diffuser.emissiveIntensity +=
+          ((lampOn ? 1.85 : 0) - diffuser.emissiveIntensity) * t
       daySky.value += ((mode === 'day' ? 1 : 0) - daySky.value) * t
       sunWash.value +=
-        ((mode === 'dusk' ? 0.94 : mode === 'day' ? 0.45 : 0) - sunWash.value) * t
+        ((mode === 'dusk' ? 0.94 : mode === 'day' ? 0.45 : 0) * transmission -
+          sunWash.value) *
+        t
       windowBounce.intensity +=
-        ((mode === 'dusk' ? 4.5 : mode === 'day' ? 2.2 : 0.25) - windowBounce.intensity) *
+        ((mode === 'dusk' ? 4.5 : mode === 'day' ? 2.2 : 0.25) * transmission -
+          windowBounce.intensity) *
         t
       scene.environmentIntensity +=
         ((mode === 'night' ? 0.09 : mode === 'day' ? 0.45 : 0.25) -
@@ -372,8 +390,8 @@ export async function mountRoom(
     renderer.render(scene, camera)
     for (const [pin, point] of anchorEntries) {
       projected.copy(point).project(camera)
-      pin.style.left = (projected.x + 1) * 50 + '%'
-      pin.style.top = (1 - projected.y) * 50 + '%'
+      pin.style.left = `${(projected.x + 1) * 50}%`
+      pin.style.top = `${(1 - projected.y) * 50}%`
       pin.style.visibility =
         Math.abs(projected.x) > 0.96 || Math.abs(projected.y) > 0.94
           ? 'hidden'
@@ -385,6 +403,7 @@ export async function mountRoom(
   render(performance.now())
   return {
     reset,
+    toggleFixture,
     changeLight(value) {
       mode = value
       transitionTime = 0

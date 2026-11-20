@@ -383,3 +383,12 @@ i[data-icon] svg {
     animation: none;
   }
 }
+.fixture-pin {
+  opacity: 0;
+}
+.fixture-pin:is(:hover, :focus-visible, .hovered) {
+  opacity: 1;
+}
+.pin[hidden] {
+  display: none;
+}

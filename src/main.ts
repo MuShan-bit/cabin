@@ -80,6 +80,8 @@ for (const button of getElements('#home,#reset'))
   }
 
 const pins = [
+  { id: 'window', label: '关闭窗帘', x: 38, y: 32 },
+  { id: 'lamp', label: '关闭台灯', x: 56, y: 42 },
   { id: 'desk', label: '工作台', x: 66, y: 48 },
   { id: 'books', label: '灵感书架', x: 50, y: 31 },
   { id: 'music', label: '房间电台', x: 81, y: 33 },
@@ -93,21 +95,42 @@ const markers = pins.map(({ id, label, x, y }) => {
   button.innerHTML = `<span>${label}</span>`
   button.style.left = `${x}%`
   button.style.top = `${y}%`
-  button.onclick = () => openPanel(id)
+  if (id === 'window' || id === 'lamp') {
+    button.classList.add('fixture-pin')
+    button.onclick = () => room?.toggleFixture(id)
+  } else button.onclick = () => openPanel(id)
   getElement('#pins').append(button)
   return button
 })
 async function start() {
   try {
     const { mountRoom } = await import('./scene/room')
-    room = await mountRoom(getElement('#canvas-slot'), markers, openPanel, () =>
-      setMode(mode === 'night' ? 'day' : mode === 'day' ? 'dusk' : 'night'),
+    room = await mountRoom(
+      getElement('#canvas-slot'),
+      markers,
+      openPanel,
+      (fixture, active) => {
+        const label =
+          fixture === 'window'
+            ? active
+              ? '打开窗帘'
+              : '关闭窗帘'
+            : active
+              ? '关闭台灯'
+              : '打开台灯'
+        const button = getElement(`[data-object="${fixture}"]`)
+        button.setAttribute('aria-label', label)
+        button.setAttribute('aria-pressed', String(active))
+        const caption = button.querySelector('span')
+        if (caption) caption.textContent = label
+      },
     )
     room.changeLight(mode)
     stage.classList.add('ready')
   } catch (error) {
     console.warn('小屋使用静态预览', error)
     stage.classList.add('fallback')
+    for (const pin of getElements<HTMLButtonElement>('.fixture-pin')) pin.hidden = true
     getElement('#status').textContent = '当前为静态预览'
   }
   await finishArrival(getElement('#arrival'))
