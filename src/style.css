@@ -392,3 +392,12 @@ i[data-icon] svg {
 .pin[hidden] {
   display: none;
 }
+.clock-readout {
+  display: block;
+  font-family: ui-monospace, monospace;
+  font-size: clamp(30px, 4vw, 55px);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  color: #ffd39f;
+  font-variant-numeric: tabular-nums;
+}

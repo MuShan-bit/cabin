@@ -60,6 +60,12 @@ export const content = {
     body: () =>
       '<div class="track"><div><strong>窗边晚风</strong><small>微风与缓慢的和弦</small></div><button class="play-track" data-track="breeze">播放</button></div><div class="track"><div><strong>夜雨</strong><small>雨声与低音旋律</small></div><button class="play-track" data-track="rain">播放</button></div>',
   },
+  clock: {
+    art: '',
+    title: '电子闹钟',
+    intro: '',
+    body: () => '<time class="clock-readout"></time><p class="clock-date"></p>',
+  },
   about: {
     art: 'cabin',
     title: '你好，我是木杉。',

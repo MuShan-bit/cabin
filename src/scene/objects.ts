@@ -11,6 +11,7 @@ export function assetId(object: Object3D): number {
   return 0
 }
 export function interactionFor(id: number): Interaction | null {
+  if (id === 26) return 'clock'
   if (id === 28) return 'lamp'
   if (id >= 6 && id <= 11) return 'window'
   if (id === 23 || id >= 53 || [16, 37, 38, 39, 40, 43, 44, 45, 46].includes(id))

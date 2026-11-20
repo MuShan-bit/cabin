@@ -1,5 +1,6 @@
 import { currentTrack, type Track, toggleTrack } from './audio/soundscape'
 import type { LightMode, RoomController, Subject } from './scene/types'
+import { localTime, watchLocalTime } from './time'
 import { finishArrival } from './ui/arrival'
 import { content } from './ui/content'
 import { drawIcons } from './ui/controls'
@@ -46,13 +47,28 @@ function openPanel(subject: Subject) {
   if (detail.inert)
     previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null
-  panel.innerHTML = `<img class="panel-art" src="/art/${item.art}.png" alt=""><h2 id="panel-title">${item.title}</h2><p>${item.intro}</p>${item.body()}`
+  const art = item.art ? `<img class="panel-art" src="/art/${item.art}.png" alt="">` : ''
+  panel.innerHTML = `${art}<h2 id="panel-title">${item.title}</h2>${item.intro ? `<p>${item.intro}</p>` : ''}${item.body()}`
+  if (subject === 'clock') updateClockPanel(new Date())
   detail.inert = false
   detail.setAttribute('aria-hidden', 'false')
   detail.dataset.open = subject
   getElement('#close-detail').focus({ preventScroll: true })
   syncSound()
 }
+const calendar = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full' })
+function updateClockPanel(now: Date) {
+  const readout = panel.querySelector('time')
+  if (!readout) return
+  readout.dateTime = now.toISOString()
+  readout.textContent = localTime(now)
+  getElement('.clock-date').textContent = calendar.format(now)
+}
+const stopClock = watchLocalTime((now) => {
+  room?.setTime(now)
+  updateClockPanel(now)
+})
+import.meta.hot?.dispose(stopClock)
 function closePanel() {
   if (detail.inert) return
   delete detail.dataset.open
@@ -82,6 +98,7 @@ for (const button of getElements('#home,#reset'))
 const pins = [
   { id: 'window', label: '关闭窗帘', x: 38, y: 32 },
   { id: 'lamp', label: '关闭台灯', x: 56, y: 42 },
+  { id: 'clock', label: '电子闹钟', x: 33, y: 47 },
   { id: 'desk', label: '工作台', x: 66, y: 48 },
   { id: 'books', label: '灵感书架', x: 50, y: 31 },
   { id: 'music', label: '房间电台', x: 81, y: 33 },

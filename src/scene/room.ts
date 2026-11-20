@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { rigBlinds } from './blinds'
+import { bindClockFace } from './clock'
 import { lighting } from './lighting'
 import { createSurfaceEffects } from './materials'
 import { assetId, interactionFor } from './objects'
@@ -11,6 +12,7 @@ import { displayTexture, shadowTexture } from './textures'
 import type { Interaction, LightMode, RoomController, Subject } from './types'
 
 const anchorPoints = {
+  clock: [-2.49, 1.38, -0.65],
   window: [-2.72, 2.45, 0.26],
   lamp: [-1.63, 1.4, -2.41],
   desk: [0.09, 1.76, -2.2],
@@ -133,6 +135,7 @@ export async function mountRoom(
   let lampOn = true,
     closed = false,
     closure = 0
+  let paintTime: ((date: Date) => void) | undefined
   let diffuser: THREE.MeshStandardMaterial | undefined
   const { sunWash, nightSky, daySky, gradeSky, windowLight, wallFalloff } =
     createSurfaceEffects()
@@ -155,6 +158,10 @@ export async function mountRoom(
     )
     obj.receiveShadow = true
     for (const mat of materials) {
+      if (mat.name === 'E026_Display_LiveTexture') {
+        paintTime = bindClockFace(mat)
+        paintTime(new Date())
+      }
       if (mat.name === 'E028_AmberOpalDiffuser') diffuser = mat
       if (mat.name === 'E029_Display_LiveTexture') {
         mat.color.set(0x30484d)
@@ -404,6 +411,10 @@ export async function mountRoom(
   return {
     reset,
     toggleFixture,
+    setTime(date) {
+      paintTime?.(date)
+      dirty = true
+    },
     changeLight(value) {
       mode = value
       transitionTime = 0
