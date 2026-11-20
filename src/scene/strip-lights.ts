@@ -8,7 +8,7 @@ import {
   MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
-  PointLight,
+  RectAreaLight,
   ShaderMaterial,
   Vector3,
 } from 'three'
@@ -16,7 +16,7 @@ import {
 /** Extend each diffuser's light to the surface it illuminates, including the floor beneath the bed. */
 export function installStripLights(model: Object3D) {
   const intensity = { value: 0.16 }
-  const fixtures: PointLight[] = []
+  const fixtures: RectAreaLight[] = []
   const diffusers: MeshStandardMaterial[] = []
   const fixturesByName: Object3D[] = []
   model.traverse((obj) => {
@@ -35,8 +35,14 @@ export function installStripLights(model: Object3D) {
     const strip = new Mesh(new PlaneGeometry(span, 0.011), stripMaterial)
     strip.position.set(0, -0.002, 0.017)
     fixture.add(strip)
-    const bounce = new PointLight(0xffa044, 0.2, 1.25, 2)
-    bounce.position.set(0, -0.095, 0.035)
+    const bounce = new RectAreaLight(
+      0xffaf55,
+      6,
+      span * fixture.getWorldScale(new Vector3()).x,
+      0.035,
+    )
+    bounce.position.set(0, -0.016, 0.012)
+    bounce.rotation.x = -Math.PI * 0.42
     fixture.add(bounce)
     fixtures.push(bounce)
   }
@@ -83,7 +89,7 @@ export function installStripLights(model: Object3D) {
   return (night: number) => {
     intensity.value = 0.12 + 0.88 * night
     stripMaterial.color.setRGB(1, 0.49 + 0.12 * night, 0.14)
-    for (const light of fixtures) light.intensity = 0.13 + night * 0.97
+    for (const light of fixtures) light.intensity = 6 + night * 28
     for (const mat of diffusers) {
       mat.emissive.setHex(0xffad48)
       mat.emissiveIntensity = 2.2 + 7 * night

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { rigBlinds } from './blinds'
 import { createCameraDirector } from './camera'
@@ -9,6 +10,7 @@ import { lighting } from './lighting'
 import { createSurfaceEffects } from './materials'
 import { assetId, interactionFor } from './objects'
 import { installStripLights } from './strip-lights'
+import { sunDirectionAt } from './sun'
 import { displayTexture, shadowTexture } from './textures'
 import type { Interaction, LightMode, RoomController, Subject } from './types'
 
@@ -86,7 +88,7 @@ export async function mountRoom(
   key.shadow.bias = -0.00016
   scene.add(key)
   const sun = new THREE.DirectionalLight(0xffb36b, 3.5)
-  sun.position.set(-5.85, 4.15, -1.28)
+  let solarDirection = sunDirectionAt(new Date())
   sun.target.position.set(1.1, 0.25, 0.74)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
@@ -105,14 +107,11 @@ export async function mountRoom(
   const screen = new THREE.PointLight(0x5ee7f0, 2.2, 2.8, 2)
   screen.position.set(-0.32, 1.39, -2.15)
   scene.add(lamp, screen)
-  const shelfGlow = new THREE.PointLight(0xffa340, 1.4, 2.5, 2)
-  shelfGlow.position.set(-2.48, 2.0, 1.95)
-  const windowBounce = new THREE.PointLight(0xffb369, 4.5, 4.8, 2)
-  windowBounce.position.set(-2.32, 1.7, -0.21)
-  scene.add(shelfGlow, windowBounce)
-  const underbed = new THREE.PointLight(0xff8e33, 0.9, 1.35, 2)
-  underbed.position.set(-1.33, 0.09, 2.55)
-  scene.add(underbed)
+  RectAreaLightUniformsLib.init()
+  const windowFill = new THREE.RectAreaLight(0xffbc86, 7.8, 2.45, 1.7)
+  windowFill.position.set(-2.73, 1.96, -0.42)
+  windowFill.rotation.y = -Math.PI / 2
+  scene.add(windowFill)
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(9.5, 9.5),
     new THREE.MeshBasicMaterial({
@@ -138,8 +137,9 @@ export async function mountRoom(
     closure = 0
   let paintTime: ((date: Date) => void) | undefined
   let diffuser: THREE.MeshStandardMaterial | undefined
-  const { sunWash, nightSky, daySky, gradeSky, windowLight, wallFalloff } =
+  const { solarVector, sunWash, nightSky, daySky, gradeSky, windowLight, wallFalloff } =
     createSurfaceEffects()
+  solarVector.value.copy(solarDirection)
   const pickables: THREE.Mesh[] = [],
     hoverMaterials = new Map<
       THREE.MeshStandardMaterial,
@@ -324,13 +324,21 @@ export async function mountRoom(
       closure += (desiredClosure - closure) * t
       if (Math.abs(desiredClosure - closure) < 0.002) closure = desiredClosure
       setClosure(closure)
-      const transmission = 1 - 0.93 * closure
+      const transmission = 1 - 0.97 * closure
+      const indirectTransmission = 0.095 + 0.905 * (1 - closure)
+      solarVector.value.lerp(solarDirection, t).normalize()
+      sun.position.copy(sun.target.position).addScaledVector(solarVector.value, 8)
+      const incidence =
+        THREE.MathUtils.smoothstep(-solarVector.value.x, 0, 0.18) *
+        THREE.MathUtils.smoothstep(solarVector.value.y, 0, 0.1)
+
       const l = lighting[mode]
       transitionTime += dt
       for (const [light, intensity, color] of [
-        [hemi, l.sky, l.skyColor],
-        [key, l.key, l.keyColor],
-        [sun, l.sun * transmission, l.sunColor],
+        [hemi, 0.055 + l.sky * indirectTransmission, l.skyColor],
+        [key, l.key * indirectTransmission, l.keyColor],
+        [sun, l.sun * transmission * incidence, l.sunColor],
+        [windowFill, l.windowFill * indirectTransmission, l.sunColor],
         [lamp, lampOn ? l.lamp : 0],
         [screen, l.screen],
       ] as const) {
@@ -339,23 +347,16 @@ export async function mountRoom(
       }
       nightSky.value += ((mode === 'night' ? 1 : 0) - nightSky.value) * t
       setStripLights(nightSky.value)
-      underbed.intensity = 0.8 + 2.4 * nightSky.value
       if (diffuser)
         diffuser.emissiveIntensity +=
           ((lampOn ? 1.85 : 0) - diffuser.emissiveIntensity) * t
       daySky.value += ((mode === 'day' ? 1 : 0) - daySky.value) * t
       sunWash.value +=
-        ((mode === 'dusk' ? 0.94 : mode === 'day' ? 0.45 : 0) * transmission -
+        ((mode === 'dusk' ? 0.94 : mode === 'day' ? 0.45 : 0) * transmission * incidence -
           sunWash.value) *
         t
-      windowBounce.intensity +=
-        ((mode === 'dusk' ? 4.5 : mode === 'day' ? 2.2 : 0.25) * transmission -
-          windowBounce.intensity) *
-        t
       scene.environmentIntensity +=
-        ((mode === 'night' ? 0.09 : mode === 'day' ? 0.45 : 0.25) -
-          scene.environmentIntensity) *
-        t
+        (0.012 + l.reflection * indirectTransmission - scene.environmentIntensity) * t
       if (windowMat) {
         windowMat.emissiveIntensity += (l.window - windowMat.emissiveIntensity) * t
         windowMat.emissive.lerp(colorTarget.setHex(l.tint), t)
@@ -395,6 +396,9 @@ export async function mountRoom(
     toggleFixture,
     setTime(date) {
       paintTime?.(date)
+      solarDirection = sunDirectionAt(date)
+      transitionTime = 0
+      lightMoving = true
       dirty = true
     },
     changeLight(value) {
