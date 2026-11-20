@@ -1,16 +1,20 @@
 import { daylightAt } from './scene/sun'
 import type { RoomController, Subject } from './scene/types'
 import { localTime, watchLocalTime } from './time'
-import { finishArrival } from './ui/arrival'
+import { finishArrival, loadArrivalArt } from './ui/arrival'
 import { content } from './ui/content'
 import { drawIcons } from './ui/controls'
 import { getElement, getElements } from './ui/dom'
+import { mountExterior } from './ui/exterior'
 
 const stage = getElement('#stage'),
   detail = getElement('#detail'),
   panel = getElement('#panel-content')
 let room: RoomController | undefined
 let previousFocus: HTMLElement | null = null
+const arrivalArt = loadArrivalArt(daylightAt(new Date()).mode)
+const stopExterior = mountExterior(getElement('#exterior'))
+import.meta.hot?.dispose(stopExterior)
 drawIcons()
 function openPanel(subject: Subject) {
   const item = content[subject]
@@ -128,7 +132,7 @@ async function start() {
     for (const pin of getElements<HTMLButtonElement>('.fixture-pin')) pin.hidden = true
     getElement('#status').textContent = '当前为静态预览'
   }
-  await finishArrival(getElement('#arrival'))
   stage.inert = false
+  await finishArrival(getElement('#arrival'), await arrivalArt)
 }
 void start()
