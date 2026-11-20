@@ -1,18 +1,25 @@
-import { MathUtils, Vector3 } from 'three'
+export interface Daylight {
+  direction: [number, number, number]
+  mode: 'day' | 'dusk' | 'night'
+}
 
-// The model's window faces south (-X); east is +Z. Locate the cabin in Shanghai.
-const latitude = MathUtils.degToRad(31.23)
-const longitude = 121.47
+const radians = Math.PI / 180
+
+// The window faces south (-X), with east along +Z. Keep the cabin's Shanghai latitude.
+const latitude = 31.23 * radians
+const longitudeOffset = 121.47 - 120
 const dayMs = 86_400_000
 
-/** NOAA's fractional-year approximation, evaluated from UTC to avoid client timezone offsets.
+/** NOAA's fractional-year approximation, using the same local civil time as the clock face.
  * https://gml.noaa.gov/grad/solcalc/solareqns.PDF
  */
-export function sunDirectionAt(date: Date): Vector3 {
-  const year = date.getUTCFullYear()
+export function daylightAt(date: Date): Daylight {
+  const year = date.getFullYear()
   const jan1 = Date.UTC(year, 0, 1)
   const daysInYear = (Date.UTC(year + 1, 0, 1) - jan1) / dayMs
-  const gamma = (2 * Math.PI * ((date.getTime() - jan1) / dayMs - 0.5)) / daysInYear
+  const minutes = date.getHours() * 60 + date.getMinutes()
+  const day = (Date.UTC(year, date.getMonth(), date.getDate()) - jan1) / dayMs
+  const gamma = (2 * Math.PI * (day + minutes / 1440 - 0.5)) / daysInYear
   const eqTime =
     229.18 *
     (0.000075 +
@@ -28,13 +35,14 @@ export function sunDirectionAt(date: Date): Vector3 {
     0.000907 * Math.sin(2 * gamma) -
     0.002697 * Math.cos(3 * gamma) +
     0.00148 * Math.sin(3 * gamma)
-  const utcMinutes =
-    date.getUTCHours() * 60 + date.getUTCMinutes() + date.getUTCSeconds() / 60
-  const hourAngle = MathUtils.degToRad((utcMinutes + eqTime + 4 * longitude) / 4 - 180)
+  const hourAngle = ((minutes + eqTime + 4 * longitudeOffset) / 4 - 180) * radians
   const meridian = Math.cos(dec) * Math.cos(hourAngle)
-  return new Vector3(
+  const direction: Daylight['direction'] = [
     Math.cos(latitude) * Math.sin(dec) - Math.sin(latitude) * meridian,
     Math.sin(latitude) * Math.sin(dec) + Math.cos(latitude) * meridian,
     -Math.cos(dec) * Math.sin(hourAngle),
-  ).normalize()
+  ]
+  // Civil twilight below the horizon, warm low-angle light just above it.
+  const elevation = Math.asin(direction[1]) / radians
+  return { direction, mode: elevation < -6 ? 'night' : elevation < 6 ? 'dusk' : 'day' }
 }

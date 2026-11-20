@@ -10,9 +10,10 @@ import { lighting } from './lighting'
 import { createSurfaceEffects } from './materials'
 import { assetId, interactionFor } from './objects'
 import { installStripLights } from './strip-lights'
-import { sunDirectionAt } from './sun'
+import { daylightAt } from './sun'
 import { displayTexture, shadowTexture } from './textures'
-import type { Interaction, LightMode, RoomController, Subject } from './types'
+import type { Interaction, RoomController, Subject } from './types'
+import { bindWindowView } from './window-view'
 
 const anchorPoints = {
   clock: [-2.49, 1.38, -0.65],
@@ -37,6 +38,7 @@ export async function mountRoom(
   })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7))
   renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.04
@@ -88,7 +90,6 @@ export async function mountRoom(
   key.shadow.bias = -0.00016
   scene.add(key)
   const sun = new THREE.DirectionalLight(0xffb36b, 3.5)
-  let solarDirection = sunDirectionAt(new Date())
   sun.target.position.set(1.1, 0.25, 0.74)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
@@ -125,10 +126,18 @@ export async function mountRoom(
   shadow.position.y = -0.17
   scene.add(shadow)
   let windowMat: THREE.MeshStandardMaterial | undefined,
-    mode = (document.body.dataset.light ?? 'dusk') as LightMode,
     lightMoving = true,
     dirty = true
-  const gltf = await new GLTFLoader().loadAsync('/models/room.glb')
+  const [gltf, rooflines] = await Promise.all([
+    new GLTFLoader().loadAsync('/models/room.glb'),
+    new THREE.TextureLoader().loadAsync('/art/window-rooflines.png'),
+  ])
+  rooflines.flipY = false
+  const initialTime = new Date()
+  const daylight = daylightAt(initialTime)
+  const solarDirection = new THREE.Vector3(...daylight.direction)
+  let mode = daylight.mode
+  const cloudTime = { value: 0 }
   gltf.scene.updateMatrixWorld(true)
   const setClosure = rigBlinds(gltf.scene)
   const setStripLights = installStripLights(gltf.scene)
@@ -137,8 +146,10 @@ export async function mountRoom(
     closure = 0
   let paintTime: ((date: Date) => void) | undefined
   let diffuser: THREE.MeshStandardMaterial | undefined
-  const { solarVector, sunWash, nightSky, daySky, gradeSky, windowLight, wallFalloff } =
+  const { solarVector, sunWash, nightSky, daySky, windowLight, wallFalloff } =
     createSurfaceEffects()
+  nightSky.value = Number(mode === 'night')
+  daySky.value = Number(mode === 'day')
   solarVector.value.copy(solarDirection)
   const pickables: THREE.Mesh[] = [],
     hoverMaterials = new Map<
@@ -161,7 +172,7 @@ export async function mountRoom(
     for (const mat of materials) {
       if (mat.name === 'E026_Display_LiveTexture') {
         paintTime = bindClockFace(mat)
-        paintTime(new Date())
+        paintTime(initialTime)
       }
       if (mat.name === 'E028_AmberOpalDiffuser') diffuser = mat
       if (mat.name === 'E029_Display_LiveTexture') {
@@ -174,7 +185,7 @@ export async function mountRoom(
       }
       if (mat.name.includes('Sunset city panorama')) {
         windowMat = mat
-        gradeSky(mat)
+        bindWindowView(mat, rooflines, solarVector, daySky, nightSky, cloudTime)
       }
       if (mat.name.startsWith('E002 | Mineral')) wallFalloff(mat, false)
       if (mat.name.startsWith('E003 | Mineral')) wallFalloff(mat, true)
@@ -304,6 +315,7 @@ export async function mountRoom(
     }
     if (director.key(event)) dirty = true
   })
+  let lastWindowFrame = 0
   let last = performance.now(),
     transitionTime = 0,
     visible = true
@@ -361,6 +373,7 @@ export async function mountRoom(
         windowMat.emissiveIntensity += (l.window - windowMat.emissiveIntensity) * t
         windowMat.emissive.lerp(colorTarget.setHex(l.tint), t)
       }
+      renderer.shadowMap.needsUpdate = true
       lightMoving = transitionTime < 1.5
       dirty = true
     }
@@ -374,8 +387,14 @@ export async function mountRoom(
       }
       dirty = true
     }
-    if (!dirty) return
+    const animateWindow = !reduced && closure < 1 && now - lastWindowFrame >= 100
+    if (!dirty && !animateWindow) return
+    if (animateWindow) {
+      cloudTime.value = now / 1000
+      lastWindowFrame = now
+    }
     renderer.render(scene, camera)
+    if (!dirty) return
     for (const [pin, point] of anchorEntries) {
       projected.copy(point).project(camera)
       pin.style.left = `${(projected.x + 1) * 50}%`
@@ -387,24 +406,19 @@ export async function mountRoom(
     }
     dirty = false
   }
-  mode = (document.body.dataset.light ?? 'dusk') as LightMode
   render(performance.now())
   return {
     reset: director.reset,
     inspect,
     releaseFocus: director.release,
     toggleFixture,
-    setTime(date) {
+    setTime(date, daylight) {
       paintTime?.(date)
-      solarDirection = sunDirectionAt(date)
+      solarDirection.fromArray(daylight.direction)
+      mode = daylight.mode
       transitionTime = 0
       lightMoving = true
       dirty = true
-    },
-    changeLight(value) {
-      mode = value
-      transitionTime = 0
-      lightMoving = true
     },
   }
 }

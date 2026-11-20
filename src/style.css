@@ -95,44 +95,16 @@ body[data-light="night"] .poster {
 .loading-icon img {
   image-rendering: pixelated;
 }
-.modes {
-  gap: 2px;
-  padding: 4px;
-  border-radius: 14px;
-}
-.modes button,
 .tool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: #c7c3bf;
-}
-.modes button {
-  height: 32px;
-  min-width: 34px;
-  gap: 6px;
-  padding: 0 8px;
-  border-radius: 9px;
-}
-.modes span {
-  display: none;
-  font-size: 13px;
-}
-.modes button[aria-pressed="true"] {
-  color: #ffd0a2;
-  background: #6c4a355e;
-  box-shadow: inset 0 0 0 1px #e1a46b25;
-}
-.modes button[aria-pressed="true"] span {
-  display: inline;
-}
-.tool {
   width: 41px;
   height: 41px;
   border-radius: 14px;
 }
 .tool:hover,
-.modes button:hover,
 .brand:hover {
   color: #ffe0ba;
   background-color: #49413a;
@@ -265,8 +237,7 @@ i[data-icon] svg {
   color: #c1b7a9;
   margin-top: 3px;
 }
-.play-track,
-.mode-actions button {
+.play-track {
   background: #49392d;
   border: 1px solid #dca36f40;
   color: #ffd0a0;
@@ -274,12 +245,6 @@ i[data-icon] svg {
   padding: 5px 9px;
   font-size: 13px;
 }
-.mode-actions {
-  display: flex;
-  gap: 5px;
-  margin: 8px 0;
-}
-.mode-actions .on,
 .play-track.on {
   background: #785437;
 }
@@ -373,15 +338,6 @@ body:has(#arrival.title:not(.done)) #visual {
     width: 33px;
     height: 35px;
     border-radius: 11px;
-  }
-  .modes {
-    padding: 3px;
-    gap: 0;
-  }
-  .modes button {
-    height: 28px;
-    min-width: 27px;
-    padding: 0 5px;
   }
   #detail {
     top: 64px;

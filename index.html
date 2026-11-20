@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/src/style.css" />
   <title>木杉的数字小屋</title>
 </head>
-<body data-light="dusk">
+<body>
   <main inert id="stage" class="fixed inset-0 isolate overflow-hidden" aria-label="木杉的三维卧室">
     <div id="visual" class="absolute">
       <img class="poster absolute inset-0 h-full w-full object-contain" src="/art/room-poster.webp" alt="窗边亮着暖灯的卧室" />
@@ -21,11 +21,6 @@
         <img src="/art/cabin.png" width="32" height="32" alt="" /><span>木杉小屋</span>
       </button>
       <div class="pointer-events-auto flex items-center gap-2">
-        <div class="modes glass flex items-center" aria-label="光照时刻">
-          <button data-mode="day" title="白昼" aria-label="白昼" aria-pressed="false"><i data-icon="sun"></i><span>白昼</span></button>
-          <button data-mode="dusk" title="黄昏" aria-label="黄昏" aria-pressed="true"><i data-icon="sunset"></i><span>黄昏</span></button>
-          <button data-mode="night" title="夜晚" aria-label="夜晚" aria-pressed="false"><i data-icon="moon"></i><span>夜晚</span></button>
-        </div>
         <button id="ambient" class="tool glass" aria-label="开启环境音" title="环境音" aria-pressed="false"><i data-icon="audio"></i></button>
         <button id="reset" class="tool glass" aria-label="复位视角" title="复位视角"><i data-icon="reset"></i></button>
       </div>

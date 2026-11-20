@@ -1,6 +1,7 @@
 import { prepareArrivalSound } from './audio/arrival'
 import { currentTrack, type Track, toggleTrack } from './audio/soundscape'
-import type { LightMode, RoomController, Subject } from './scene/types'
+import { daylightAt } from './scene/sun'
+import type { RoomController, Subject } from './scene/types'
 import { localTime, watchLocalTime } from './time'
 import { finishArrival } from './ui/arrival'
 import { content } from './ui/content'
@@ -13,17 +14,7 @@ const stage = getElement('#stage'),
 const ambient = getElement<HTMLButtonElement>('#ambient')
 let room: RoomController | undefined
 let previousFocus: HTMLElement | null = null
-let mode: LightMode = 'dusk'
 drawIcons()
-function setMode(value: LightMode) {
-  mode = value
-  document.body.dataset.light = value
-  for (const button of getElements('[data-mode]'))
-    button.setAttribute('aria-pressed', String(button.dataset.mode === value))
-  for (const button of getElements('[data-test-light]'))
-    button.classList.toggle('on', button.dataset.testLight === value)
-  room?.changeLight(value)
-}
 function syncSound() {
   const track = currentTrack()
   ambient.setAttribute('aria-pressed', String(!!track))
@@ -69,10 +60,13 @@ function updateClockPanel(now: Date) {
   readout.textContent = localTime(now)
   getElement('.clock-date').textContent = calendar.format(now)
 }
-const stopClock = watchLocalTime((now) => {
-  room?.setTime(now)
+function syncTime(now: Date) {
+  const daylight = daylightAt(now)
+  document.body.dataset.light = daylight.mode
+  room?.setTime(now, daylight)
   updateClockPanel(now)
-})
+}
+const stopClock = watchLocalTime(syncTime)
 import.meta.hot?.dispose(stopClock)
 function closePanel() {
   if (detail.inert) return
@@ -88,14 +82,11 @@ detail.addEventListener('click', (event) => {
   if (!(event.target instanceof Element)) return
   const button = event.target.closest('button')
   if (button?.dataset.track) void play(button.dataset.track as Track)
-  if (button?.dataset.testLight) setMode(button.dataset.testLight as LightMode)
 })
 getElement('#close-detail').onclick = closePanel
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closePanel()
 })
-for (const button of getElements('[data-mode]'))
-  button.onclick = () => setMode(button.dataset.mode as LightMode)
 ambient.onclick = () => void play(currentTrack() ?? 'breeze')
 for (const button of getElements('#home,#reset'))
   button.onclick = () => {
@@ -159,7 +150,7 @@ async function start() {
         if (caption) caption.textContent = label
       },
     )
-    room.changeLight(mode)
+    syncTime(new Date())
     stage.classList.add('ready')
   } catch (error) {
     console.warn('小屋使用静态预览', error)

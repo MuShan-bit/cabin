@@ -1,5 +1,3 @@
-import { labels, modes } from './controls'
-
 const notes = [
   [
     '把日落留在窗边',
@@ -18,22 +16,9 @@ export const content = {
   desk: {
     art: 'computer',
     title: '工作台',
-    intro: '这里放着小屋里的两个交互实验。',
+    intro: '这里放着小屋的制作手记。',
     body: () =>
-      '<details open><summary>等距小屋</summary><p>用 Three.js 把独立模型组合成一个实时房间。转动视角，观察木纹、书脊与窗沿之间的细小阴影。</p></details><details><summary>一间房的三种光线</summary><p>切换时刻，看看屏幕的冷青色和床沿的暖光怎样改变房间。</p><div class="mode-actions">' +
-      modes
-        .map(
-          (m) =>
-            '<button data-test-light="' +
-            m +
-            '" class="' +
-            (document.body.dataset.light === m ? 'on' : '') +
-            '">' +
-            labels[m] +
-            '</button>',
-        )
-        .join('') +
-      '</div></details>',
+      '<details open><summary>等距小屋</summary><p>用 Three.js 把独立模型组合成一个实时房间。转动视角，观察木纹、书脊与窗沿之间的细小阴影。</p></details><details><summary>一间房的三种光线</summary><p>小屋跟随电子闹钟上的本地时间。日落时，窗边的余光渐渐退去，床沿的灯带亮起来。</p></details>',
   },
   books: {
     art: 'books',
