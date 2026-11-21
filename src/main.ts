@@ -2,11 +2,10 @@ import type { CharacterCommand } from './scene/character'
 import { daylightAt } from './scene/sun'
 import type { CharacterAvailability, RoomController, Subject } from './scene/types'
 import { localTime, watchLocalTime } from './time'
-import { finishArrival, loadArrivalArt } from './ui/arrival'
+import { finishArrival } from './ui/arrival'
 import { content } from './ui/content'
 import { drawIcons } from './ui/controls'
 import { getElement, getElements } from './ui/dom'
-import { mountExterior } from './ui/exterior'
 
 const stage = getElement('#stage'),
   detail = getElement('#detail'),
@@ -15,9 +14,6 @@ const lifecycle = new AbortController()
 const { signal } = lifecycle
 let room: RoomController | undefined
 let previousFocus: HTMLElement | null = null
-const arrivalArt = loadArrivalArt(daylightAt(new Date()).mode)
-const stopExterior = mountExterior(getElement('#exterior'))
-import.meta.hot?.dispose(stopExterior)
 import.meta.hot?.dispose(() => lifecycle.abort())
 drawIcons()
 function openPanel(subject: Subject) {
@@ -201,9 +197,8 @@ async function start() {
     getElement('#status').textContent = '当前为静态预览'
     setCharacterState('unavailable')
   }
-  stage.inert = false
-  const art = await arrivalArt
   const arrival = document.querySelector<HTMLElement>('#arrival')
-  if (arrival && !signal.aborted) await finishArrival(arrival, art)
+  if (arrival) await finishArrival(arrival)
+  if (!signal.aborted) stage.inert = false
 }
 void start()

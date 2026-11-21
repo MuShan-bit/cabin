@@ -1,11 +1,4 @@
 @import "tailwindcss";
-@font-face {
-  font-family: "Cabin Arrival";
-  src: url("/fonts/ma-shan-zheng-title.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
 :root {
   font-family:
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
@@ -29,14 +22,15 @@ canvas:focus-visible {
 }
 #stage {
   background:
-    radial-gradient(ellipse at 73% 14%, #fff0c644, transparent 36%),
-    linear-gradient(#589dd1, #a9d9ef 46%, #88bdd7 68%, #507f9a);
+    radial-gradient(ellipse at 30% 60%, #62403966 0, transparent 51%),
+    radial-gradient(ellipse at 73% 39%, #34474d66 0, transparent 48%),
+    radial-gradient(ellipse at 48% 74%, #403234, #1a1b21 69%, #15171b);
   transition: background-color 0.7s;
 }
 #stage:before {
   content: "";
   position: absolute;
-  inset: 55% -10% -10%;
+  inset: 35% -10% -10%;
   pointer-events: none;
   background-image:
     repeating-linear-gradient(24deg, transparent 0 48px, #dabb9a0c 49px, transparent 50px),
@@ -50,13 +44,8 @@ canvas:focus-visible {
 }
 body[data-light="night"] #stage {
   background:
-    radial-gradient(ellipse at 48% 72%, #59403c44, transparent 48%),
-    radial-gradient(ellipse at 68% 20%, #152b4c, #0b1529 52%, #070d18);
-}
-body[data-light="dusk"] #stage {
-  background:
-    radial-gradient(ellipse at 73% 25%, #fac19b88, transparent 45%),
-    linear-gradient(#3a425b, #9e7d83 42%, #665b67 70%, #292e3d);
+    radial-gradient(ellipse at 40% 72%, #5e37313d, transparent 48%),
+    radial-gradient(ellipse at 68% 43%, #283747 0, #191c28 55%, #12141c);
 }
 #visual {
   inset: 0;
@@ -275,34 +264,7 @@ i[data-icon] svg {
   transition: opacity 0.28s;
 }
 #arrival.title {
-  background: transparent;
-  pointer-events: none;
-}
-.arrival-type {
-  position: absolute;
-  left: 50%;
-  top: max(64px, 4svh);
-  width: min(590px, 64vw, 63svh);
-  height: auto;
-  transform: translateX(-50%);
-  animation: arrival-float 3.2s ease-in-out both;
-}
-@keyframes arrival-float {
-  0% {
-    transform: translate(-50%, 7px);
-  }
-  55% {
-    transform: translate(-50%, -3px);
-  }
-  100% {
-    transform: translate(-50%, -9px);
-  }
-}
-@media (max-width: 650px) {
-  .arrival-type {
-    top: max(72px, calc(61svh - 64vw - 12px));
-    width: 90vw;
-  }
+  background: #18191ed9;
 }
 #arrival.done {
   opacity: 0;
@@ -381,8 +343,7 @@ i[data-icon] svg {
   .pin {
     transition-duration: 0.01s;
   }
-  .loading-line:before,
-  .arrival-type {
+  .loading-line:before {
     animation: none;
   }
 }
@@ -407,234 +368,4 @@ i[data-icon] svg {
 .inspecting .pin {
   opacity: 0;
   pointer-events: none;
-}
-
-#exterior {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  contain: strict;
-  --orb: #fff4d6;
-  --orb-glow: #ffedc144;
-  --leaf: #8b9e60;
-}
-body[data-light="dusk"] #exterior {
-  --orb: #ffdc9d;
-  --orb-glow: #ffb16944;
-  --mist: #e2b2a0;
-  --leaf: #d99d52;
-}
-body[data-light="night"] #exterior {
-  --orb: #ffdc9c;
-  --orb-glow: #ffd59522;
-  --mist: #7990ad;
-  --leaf: #d7a155;
-}
-.exterior-orb {
-  position: absolute;
-  top: 10%;
-  left: 73%;
-  width: clamp(36px, 5vw, 72px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--orb);
-  box-shadow:
-    0 0 35px 12px var(--orb-glow),
-    0 0 100px 35px var(--orb-glow);
-  opacity: 0.88;
-}
-body[data-light="night"] .exterior-orb {
-  background: transparent;
-  box-shadow: none;
-  filter: drop-shadow(0 0 12px #ffc87480);
-}
-body[data-light="night"] .exterior-orb:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  box-shadow: inset -15px -5px 0 -2px var(--orb);
-  transform: rotate(-22deg);
-}
-.exterior-clouds {
-  position: absolute;
-  inset: -3%;
-  width: 106%;
-  height: 106%;
-  opacity: 0.85;
-  animation: cloud-drift 38s ease-in-out infinite alternate;
-}
-.exterior-stars {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 1s;
-}
-body[data-light="night"] .exterior-stars {
-  opacity: 0.8;
-}
-body[data-light="dusk"] .exterior-stars {
-  opacity: 0.15;
-}
-.exterior-stars i {
-  position: absolute;
-  width: var(--size);
-  height: var(--size);
-  background: #dae8ff;
-  border-radius: 50%;
-  box-shadow: 0 0 5px #c0dcff80;
-  animation: star-glimmer 6s var(--delay) ease-in-out infinite alternate;
-}
-.exterior-haze {
-  position: absolute;
-  inset: 53% -15% -20%;
-  background:
-    radial-gradient(
-      ellipse at 17% 36%,
-      color-mix(in srgb, var(--mist) 19%, transparent),
-      transparent 40%
-    ),
-    radial-gradient(
-      ellipse at 86% 42%,
-      color-mix(in srgb, var(--mist) 14%, transparent),
-      transparent 36%
-    );
-  filter: blur(22px);
-  animation: cloud-drift 24s ease-in-out infinite alternate-reverse;
-}
-body[data-light="day"] .exterior-haze {
-  display: none;
-}
-.exterior-reflection {
-  position: absolute;
-  left: 4%;
-  top: 66%;
-  width: 32%;
-  height: 10%;
-  transform: rotate(-25deg) skewX(35deg);
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 22%,
-      #ffc48924 23% 45%,
-      transparent 46% 50%
-    ), linear-gradient(transparent 0 42%, #101724bb 43% 55%, transparent 56%);
-  mask-image: radial-gradient(ellipse, black, transparent 70%);
-  filter: blur(3px);
-  opacity: 0.5;
-}
-.exterior-foliage {
-  position: absolute;
-  width: clamp(220px, 35vw, 620px);
-  height: auto;
-  filter: blur(3px);
-  opacity: 0.85;
-  transform-origin: 0 0;
-  animation: foliage-sway 16s ease-in-out infinite alternate;
-}
-.foliage-near {
-  top: -7%;
-  left: -5%;
-}
-.foliage-far {
-  right: -5%;
-  bottom: -4%;
-  rotate: 180deg;
-  transform-origin: 50% 50%;
-  filter: blur(6px) brightness(0.65);
-  animation-delay: -8s;
-}
-.exterior-leaves i {
-  position: absolute;
-  left: 13%;
-  top: 31%;
-  width: 14px;
-  height: 6px;
-  border-radius: 100% 0 100% 0;
-  background: var(--leaf);
-  box-shadow: inset 0 1px #ffe2a860;
-  opacity: 0;
-  animation: leaf-drift 19s linear infinite;
-}
-.exterior-leaves i:nth-child(2) {
-  left: 83%;
-  top: 25%;
-  animation-delay: -4s;
-  scale: 1.2;
-}
-.exterior-leaves i:nth-child(3) {
-  left: 8%;
-  top: 61%;
-  animation-delay: -8s;
-  scale: 0.6;
-}
-.exterior-leaves i:nth-child(4) {
-  left: 88%;
-  top: 53%;
-  animation-delay: -13s;
-  scale: 0.8;
-}
-.exterior-leaves i:nth-child(5) {
-  left: 67%;
-  top: 13%;
-  animation-delay: -17s;
-  scale: 0.5;
-}
-@keyframes cloud-drift {
-  to {
-    transform: translate(2%, -1%);
-  }
-}
-@keyframes star-glimmer {
-  from {
-    opacity: 0.25;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes foliage-sway {
-  from {
-    transform: rotate(-1deg);
-  }
-  to {
-    transform: rotate(1.5deg);
-  }
-}
-@keyframes leaf-drift {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) rotate(-30deg);
-  }
-  12%,
-  75% {
-    opacity: 0.7;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(95px, 100px) rotate(155deg);
-  }
-}
-@media (max-width: 650px) {
-  .exterior-orb {
-    top: 13%;
-    left: 80%;
-  }
-  .exterior-foliage {
-    width: 65vw;
-  }
-  .foliage-near {
-    top: -1%;
-    left: -15%;
-  }
-  .foliage-far {
-    right: -22%;
-    bottom: -1%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #exterior * {
-    animation: none;
-  }
 }

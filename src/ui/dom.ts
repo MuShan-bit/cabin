@@ -7,11 +7,8 @@ export function getElements<T extends HTMLElement = HTMLElement>(selector: strin
   return Array.from(document.querySelectorAll<T>(selector))
 }
 
-export function context2D(
-  canvas: HTMLCanvasElement,
-  options?: CanvasRenderingContext2DSettings,
-) {
-  const context = canvas.getContext('2d', options)
+export function context2D(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('2d')
   if (!context) throw new Error('浏览器无法创建二维画布')
   return context
 }

@@ -1,135 +1,82 @@
-import type { Daylight } from '../scene/sun'
 import { context2D } from './dom'
 
-const holdMs = 2000
-const scatterMs = 950
+const title = '木杉的数字小屋'
 
-export async function loadArrivalArt(mode: Daylight['mode']) {
-  const image = new Image()
-  image.src = `/art/arrival/title-${mode}.png`
-  try {
-    await image.decode()
-    return image
-  } catch {
-    return null
-  }
-}
-
-async function titleMask(image: HTMLImageElement | null) {
+/** Sample the glyphs themselves so the same particles form and leave each character. */
+async function playTitle(layer: HTMLElement) {
+  const width = Math.min(window.innerWidth, 1060)
+  const size = Math.min(88, Math.floor(width / 8.4))
+  const height = size * 3
   const mask = document.createElement('canvas')
-  const ink = context2D(mask, { willReadFrequently: true })
-  if (image) {
-    // Trim transparent margins for consistent placement across the three generated assets.
-    mask.width = image.naturalWidth
-    mask.height = image.naturalHeight
-    ink.drawImage(image, 0, 0)
-    const { data } = ink.getImageData(0, 0, mask.width, mask.height)
-    let left = mask.width,
-      top = mask.height,
-      right = 0,
-      bottom = 0
-    for (let y = 0; y < mask.height; y += 2)
-      for (let x = 0; x < mask.width; x += 2) {
-        if (data[(y * mask.width + x) * 4 + 3] < 60) continue
-        left = Math.min(left, x)
-        right = Math.max(right, x)
-        top = Math.min(top, y)
-        bottom = Math.max(bottom, y)
-      }
-    left = Math.max(0, left - 40)
-    top = Math.max(0, top - 40)
-    const width = Math.min(mask.width - left, right - left + 40)
-    const height = Math.min(mask.height - top, bottom - top + 40)
-    mask.width = 960
-    mask.height = Math.round((960 * height) / width)
-    ink.drawImage(image, left, top, width, height, 0, 0, mask.width, mask.height)
-  } else {
-    await document.fonts
-      .load('400 110px "Cabin Arrival"', '木杉的数字小屋')
-      .catch(() => {})
-    mask.width = 960
-    mask.height = 440
-    ink.textAlign = 'center'
-    ink.font = '400 100px "Cabin Arrival",serif'
-    ink.fillStyle = '#f6eee3'
-    ink.fillText('木杉的', 480, 140)
-    ink.font = '400 160px "Cabin Arrival",serif'
-    ink.fillStyle = '#f6b178'
-    ink.fillText('数字小屋', 480, 330)
-  }
-  return mask
-}
-
-export async function finishArrival(layer: HTMLElement, image: HTMLImageElement | null) {
-  const mask = await titleMask(image)
-  const { width, height } = mask
-  const { data } = context2D(mask).getImageData(0, 0, width, height)
-  const step = 5
-  const particles: {
-    x: number
-    y: number
-    alpha: number
-    color: string
-    travel: number
-    rise: number
-    delay: number
-  }[] = []
+  mask.width = width
+  mask.height = height
+  const ink = context2D(mask)
+  ink.font = `700 ${size}px "PingFang SC", system-ui, sans-serif`
+  ink.textAlign = 'center'
+  ink.textBaseline = 'middle'
+  ink.fillText(title, width / 2, height / 2)
+  const { data } = ink.getImageData(0, 0, width, height)
+  const points: { x: number; y: number; dx: number; dy: number }[] = []
+  const step = Math.max(2, Math.round(size / 29))
   for (let y = 0; y < height; y += step)
     for (let x = 0; x < width; x += step) {
-      const i = (y * width + x) * 4
-      if (data[i + 3] < 45) continue
-      particles.push({
+      if (data[(y * width + x) * 4 + 3] < 105) continue
+      const direction = Math.random() * Math.PI * 2,
+        distance = size * (0.18 + Math.random() * 0.93)
+      points.push({
         x,
         y,
-        alpha: data[i + 3] / 255,
-        color: `rgb(${data[i]} ${data[i + 1]} ${data[i + 2]})`,
-        travel: 35 + Math.random() * 190,
-        rise: -25 - Math.random() * 110,
-        delay: 0.24 * (1 - x / width) + 0.08 * Math.random(),
+        dx: Math.cos(direction) * distance,
+        dy: Math.sin(direction) * distance,
       })
     }
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  canvas.className = 'arrival-type'
-  const ink = context2D(canvas)
-  layer.setAttribute('aria-label', '木杉的数字小屋')
+  const canvas = document.createElement('canvas'),
+    ratio = Math.min(devicePixelRatio, 2)
+  canvas.width = width * ratio
+  canvas.height = height * ratio
+  canvas.style.width = `${width}px`
+  canvas.style.height = `${height}px`
   layer.classList.add('title')
+  layer.setAttribute('aria-label', title)
   layer.replaceChildren(canvas)
+  const context = context2D(canvas)
+  context.scale(ratio, ratio)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   await new Promise<void>((resolve) => {
-    let start: number | undefined
+    const start = performance.now()
     function frame(now: number) {
-      start ??= now
-      const elapsed = now - start
-      const scatter = Math.max(0, Math.min(1, (elapsed - holdMs) / scatterMs))
-      ink.clearRect(0, 0, width, height)
-      if (scatter === 0 || reduced) {
-        ink.globalAlpha = Math.min(1, elapsed / 260) * (1 - scatter)
-        ink.drawImage(mask, 0, 0)
+      const progress = Math.min((now - start) / 1000, 1)
+      const dispersion =
+        progress < 0.28
+          ? (1 - progress / 0.28) ** 2
+          : Math.max(0, (progress - 0.72) / 0.28) ** 2
+      context.clearRect(0, 0, width, height)
+      context.globalAlpha = 1 - dispersion
+      if (reduced) {
+        context.drawImage(mask, 0, 0)
+        context.globalCompositeOperation = 'source-in'
+        context.fillStyle = '#ffe0b8'
+        context.fillRect(0, 0, width, height)
+        context.globalCompositeOperation = 'source-over'
       } else {
-        const blend = Math.min(1, scatter / 0.3)
-        if (blend < 1) {
-          ink.globalAlpha = 1 - blend
-          ink.drawImage(mask, 0, 0)
-        }
-        for (const p of particles) {
-          const t = Math.max(0, (scatter - p.delay) / (1 - p.delay))
-          ink.globalAlpha = p.alpha * blend * (1 - t) ** 1.6
-          ink.fillStyle = p.color
-          ink.fillRect(
-            p.x + p.travel * t * t,
-            p.y + p.rise * t,
-            step * (1 - t * 0.7),
-            step * (1 - t * 0.7),
+        context.fillStyle = '#ffdbac'
+        for (const p of points)
+          context.fillRect(
+            p.x + p.dx * dispersion,
+            p.y + p.dy * dispersion,
+            step - 0.35,
+            step - 0.35,
           )
-        }
       }
-      if (scatter < 1) requestAnimationFrame(frame)
+      if (progress < 1) requestAnimationFrame(frame)
       else resolve()
     }
     requestAnimationFrame(frame)
   })
+}
+
+export async function finishArrival(layer: HTMLElement) {
+  await playTitle(layer)
   layer.classList.add('done')
   window.setTimeout(() => layer.remove(), 300)
 }

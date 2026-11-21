@@ -35,7 +35,7 @@ export function createCameraDirector(
   initialDirection: Vector3,
 ) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const offset = new Vector2(0, -0.11)
+  const offset = new Vector2()
   let width = 1,
     height = 1,
     verticalSize = 6.14
@@ -109,7 +109,7 @@ export function createCameraDirector(
     resize(w: number, h: number) {
       width = w
       height = h
-      verticalSize = Math.max(8.7, 10.6 / (w / h))
+      verticalSize = Math.max(7.18, 9.1 / (w / h))
       applyProjection()
       if (selection) frame(selection)
     },
@@ -133,7 +133,7 @@ export function createCameraDirector(
         target: home.clone(),
         position: home.clone().add(initialDirection),
         zoom: 1,
-        offset: new Vector2(0, -0.11),
+        offset: new Vector2(),
       })
     },
     interrupt() {
