@@ -1,5 +1,6 @@
+import type { CharacterCommand } from './scene/character'
 import { daylightAt } from './scene/sun'
-import type { RoomController, Subject } from './scene/types'
+import type { CharacterAvailability, RoomController, Subject } from './scene/types'
 import { localTime, watchLocalTime } from './time'
 import { finishArrival, loadArrivalArt } from './ui/arrival'
 import { content } from './ui/content'
@@ -10,11 +11,14 @@ import { mountExterior } from './ui/exterior'
 const stage = getElement('#stage'),
   detail = getElement('#detail'),
   panel = getElement('#panel-content')
+const lifecycle = new AbortController()
+const { signal } = lifecycle
 let room: RoomController | undefined
 let previousFocus: HTMLElement | null = null
 const arrivalArt = loadArrivalArt(daylightAt(new Date()).mode)
 const stopExterior = mountExterior(getElement('#exterior'))
 import.meta.hot?.dispose(stopExterior)
+import.meta.hot?.dispose(() => lifecycle.abort())
 drawIcons()
 function openPanel(subject: Subject) {
   const item = content[subject]
@@ -60,9 +64,13 @@ function closePanel() {
   previousFocus?.focus({ preventScroll: true })
 }
 getElement('#close-detail').onclick = closePanel
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closePanel()
-})
+document.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key === 'Escape') closePanel()
+  },
+  { signal },
+)
 for (const button of getElements('#home,#reset'))
   button.onclick = () => {
     closePanel()
@@ -97,6 +105,60 @@ const markers = pins.map(({ id, label, x, y }) => {
   getElement('#pins').append(button)
   return button
 })
+const characterActions = getElement('#character-actions')
+const characterStatus = getElement('#character-status')
+const characterButtons = getElements<HTMLButtonElement>('#character-actions button')
+let noticeTimer = 0
+function showCharacterNotice(message: string, duration?: number) {
+  window.clearTimeout(noticeTimer)
+  characterStatus.textContent = message
+  if (duration) noticeTimer = window.setTimeout(() => showCharacterNotice(''), duration)
+}
+function setCharacterState(state: CharacterAvailability) {
+  const focusedButton = characterButtons.find(
+    (button) => button === document.activeElement,
+  )
+  const unavailable = state === 'unavailable'
+  const loading = state === 'loading'
+  characterActions.dataset.state = state
+  characterActions.hidden = unavailable || loading
+  showCharacterNotice(unavailable ? '角色暂不可用' : loading ? '正在加载角色' : '')
+  for (const button of characterButtons) {
+    const command = button.dataset.command
+    button.disabled =
+      unavailable ||
+      loading ||
+      (command === 'chair' && state === 'seated') ||
+      (command === 'bed' && state === 'lying') ||
+      (command === 'stand' && (state === 'standing' || state === 'walking'))
+  }
+  if (focusedButton?.disabled && !characterActions.hidden) {
+    const next =
+      characterButtons.find(
+        (button) => button.dataset.command === 'stand' && !button.disabled,
+      ) ?? characterButtons.find((button) => !button.disabled)
+    next?.focus({ preventScroll: true })
+  }
+}
+for (const button of characterButtons) {
+  button.addEventListener(
+    'click',
+    () => {
+      if (!room?.commandCharacter(button.dataset.command as CharacterCommand)) {
+        showCharacterNotice('当前无法执行此操作', 2200)
+      }
+    },
+    { signal },
+  )
+}
+signal.addEventListener(
+  'abort',
+  () => {
+    for (const marker of markers) marker.remove()
+    setCharacterState('loading')
+  },
+  { once: true },
+)
 async function start() {
   try {
     const { mountRoom } = await import('./scene/room')
@@ -123,15 +185,25 @@ async function start() {
         const caption = button.querySelector('span')
         if (caption) caption.textContent = label
       },
+      {
+        onState: setCharacterState,
+        onBlocked: () => showCharacterNotice('无法到达该位置', 2200),
+      },
+      signal,
     )
+    if (signal.aborted) return
     syncTime(new Date())
   } catch (error) {
+    if (signal.aborted) return
     console.warn('小屋使用静态预览', error)
     stage.classList.add('fallback')
     for (const pin of getElements<HTMLButtonElement>('.fixture-pin')) pin.hidden = true
     getElement('#status').textContent = '当前为静态预览'
+    setCharacterState('unavailable')
   }
   stage.inert = false
-  await finishArrival(getElement('#arrival'), await arrivalArt)
+  const art = await arrivalArt
+  const arrival = document.querySelector<HTMLElement>('#arrival')
+  if (arrival && !signal.aborted) await finishArrival(arrival, art)
 }
 void start()

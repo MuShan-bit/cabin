@@ -5,6 +5,8 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { rigBlinds } from './blinds'
 import { createCameraDirector } from './camera'
+import { type CharacterController, loadCharacter } from './character'
+import { arrangeCharacterChair, createCharacterNavigation } from './character-navigation'
 import { bindClockFace } from './clock'
 import { lighting } from './lighting'
 import { createSurfaceEffects } from './materials'
@@ -12,7 +14,7 @@ import { assetId, interactionFor } from './objects'
 import { installStripLights } from './strip-lights'
 import { daylightAt } from './sun'
 import { displayTexture, shadowTexture } from './textures'
-import type { Interaction, RoomController, Subject } from './types'
+import type { CharacterEvents, Interaction, RoomController, Subject } from './types'
 import { bindWindowView } from './window-view'
 
 const anchorPoints = {
@@ -30,7 +32,10 @@ export async function mountRoom(
   onOpen: (subject: Subject) => void,
   onReset: () => void,
   onFixture: (fixture: 'window' | 'lamp', active: boolean) => void,
+  characterEvents: CharacterEvents,
+  signal: AbortSignal,
 ): Promise<RoomController> {
+  signal.throwIfAborted()
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     alpha: true,
@@ -53,7 +58,8 @@ export async function mountRoom(
     startVector = new THREE.Vector3(9, 5.1, 9.8)
   const environment = new RoomEnvironment(),
     pmrem = new THREE.PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(environment, 0.04).texture
+  const environmentTarget = pmrem.fromScene(environment, 0.04)
+  scene.environment = environmentTarget.texture
   environment.dispose()
   pmrem.dispose()
   scene.environmentIntensity = 0.25
@@ -128,10 +134,53 @@ export async function mountRoom(
   let windowMat: THREE.MeshStandardMaterial | undefined,
     lightMoving = true,
     dirty = true
-  const [gltf, rooflines] = await Promise.all([
+  const roomTextures = new Set<THREE.Texture>()
+  function disposeRoom() {
+    controls.dispose()
+    const resources = new Set<{ dispose(): void }>()
+    scene.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      resources.add(node.geometry)
+      for (const material of [node.material].flat()) {
+        resources.add(material)
+        for (const value of Object.values(material)) {
+          if (value instanceof THREE.Texture) roomTextures.add(value)
+        }
+      }
+    })
+    for (const resource of resources) resource.dispose()
+    const images = new Set<ImageBitmap>()
+    for (const texture of roomTextures) {
+      const data = texture.source.data
+      if (typeof ImageBitmap !== 'undefined' && data instanceof ImageBitmap)
+        images.add(data)
+      texture.dispose()
+    }
+    for (const image of images) image.close()
+    key.shadow.dispose()
+    sun.shadow.dispose()
+    environmentTarget.dispose()
+    renderer.dispose()
+    canvas.remove()
+  }
+  const [roomResult, windowResult] = await Promise.allSettled([
     new GLTFLoader().loadAsync('/models/room.glb'),
     new THREE.TextureLoader().loadAsync('/art/window-rooflines.png'),
   ])
+  if (roomResult.status === 'fulfilled') scene.add(roomResult.value.scene)
+  if (
+    roomResult.status === 'rejected' ||
+    windowResult.status === 'rejected' ||
+    signal.aborted
+  ) {
+    if (windowResult.status === 'fulfilled') windowResult.value.dispose()
+    disposeRoom()
+    if (roomResult.status === 'rejected') throw roomResult.reason
+    if (windowResult.status === 'rejected') throw windowResult.reason
+    throw signal.reason
+  }
+  const gltf = roomResult.value,
+    rooflines = windowResult.value
   rooflines.flipY = false
   const initialTime = new Date()
   const daylight = daylightAt(initialTime)
@@ -139,8 +188,16 @@ export async function mountRoom(
   let mode = daylight.mode
   const cloudTime = { value: 0 }
   gltf.scene.updateMatrixWorld(true)
-  const setClosure = rigBlinds(gltf.scene)
-  const setStripLights = installStripLights(gltf.scene)
+  let setClosure: ReturnType<typeof rigBlinds>,
+    setStripLights: ReturnType<typeof installStripLights>
+  try {
+    setClosure = rigBlinds(gltf.scene)
+    setStripLights = installStripLights(gltf.scene)
+  } catch (error) {
+    rooflines.dispose()
+    disposeRoom()
+    throw error
+  }
   let lampOn = true,
     closed = false,
     closure = 0
@@ -166,11 +223,14 @@ export async function mountRoom(
     obj.castShadow = !mat.transparent && !/E011|E007|E008/.test(mat.name)
     obj.receiveShadow = true
     if (mat.name === 'E026_Display_LiveTexture') {
+      if (mat.map) roomTextures.add(mat.map)
+      if (mat.emissiveMap) roomTextures.add(mat.emissiveMap)
       paintTime = bindClockFace(mat)
       paintTime(initialTime)
     }
     if (mat.name === 'E028_AmberOpalDiffuser') diffuser = mat
     if (mat.name === 'E029_Display_LiveTexture') {
+      if (mat.emissiveMap) roomTextures.add(mat.emissiveMap)
       mat.color.set(0x30484d)
       mat.emissive.set(0xffffff)
       mat.emissiveMap = displayTexture()
@@ -201,7 +261,6 @@ export async function mountRoom(
       }
     }
   })
-  scene.add(gltf.scene)
   gltf.scene.updateMatrixWorld(true)
   const anchorEntries = Object.entries(anchorPoints).flatMap(([id, p]) => {
     const pin = pins.find((el) => el.dataset.object === id)
@@ -218,71 +277,166 @@ export async function mountRoom(
     director.resize(w, h)
     dirty = true
   }
-  new ResizeObserver(resize).observe(host)
+  const resizeObserver = new ResizeObserver(resize)
+  resizeObserver.observe(host)
   resize()
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let character: CharacterController | undefined
+  const characterMaterials = new Set<THREE.MeshStandardMaterial>()
+  function updateCharacterFill() {
+    const fill = 0.02 * closure + nightSky.value * (0.045 + 0.135 * closure)
+    for (const material of characterMaterials) material.emissiveIntensity = fill
+  }
+  async function mountCharacter() {
+    let restoreChair: (() => void) | undefined
+    try {
+      restoreChair = arrangeCharacterChair(gltf.scene)
+      const navigation = createCharacterNavigation(gltf.scene)
+      const loaded = await loadCharacter(
+        navigation,
+        (state) => {
+          if (character && !signal.aborted) characterEvents.onState(state)
+        },
+        reduced,
+      )
+      if (signal.aborted) {
+        loaded.dispose()
+        return
+      }
+      character = loaded
+      scene.add(character.object)
+      character.object.traverse((node) => {
+        if (!(node instanceof THREE.Mesh)) return
+        for (const material of [node.material].flat()) {
+          if (
+            !(material instanceof THREE.MeshStandardMaterial) ||
+            material.emissive.getHex()
+          )
+            continue
+          material.emissive.copy(material.color)
+          characterMaterials.add(material)
+        }
+      })
+      updateCharacterFill()
+      canvas.setAttribute(
+        'aria-label',
+        '三维小屋，点击地面让角色行走，方向键旋转，加减键缩放，零键复位',
+      )
+      renderer.shadowMap.needsUpdate = true
+      dirty = true
+      characterEvents.onState(character.state)
+    } catch (error) {
+      if (signal.aborted) return
+      restoreChair?.()
+      renderer.shadowMap.needsUpdate = true
+      dirty = true
+      console.warn('角色加载失败', error)
+      characterEvents.onState('unavailable')
+    }
+  }
   const pointer = new THREE.Vector2(),
     ray = new THREE.Raycaster()
-  let pressed: { x: number; y: number } | null = null,
+  let pressed: { x: number; y: number; id: number } | null = null,
     hover: Interaction | null = null,
     hoverMoving = false
-  const pointers = new Set()
-  function objectAt(event: PointerEvent): THREE.Object3D | undefined {
+  const pointers = new Set<number>()
+  function hitAt(event: PointerEvent) {
     const box = canvas.getBoundingClientRect()
     pointer.set(
       ((event.clientX - box.left) / box.width) * 2 - 1,
       (-(event.clientY - box.top) / box.height) * 2 + 1,
     )
     ray.setFromCamera(pointer, camera)
-    return ray.intersectObjects(pickables, false)[0]?.object
+    return ray.intersectObjects(pickables, false)[0]
   }
-  function highlight(id: Interaction | null) {
+  const surfaceNormal = new THREE.Vector3(),
+    normalMatrix = new THREE.Matrix3()
+  function isGround(hit: THREE.Intersection) {
+    const id = assetId(hit.object)
+    const normal = hit.face?.normal
+    if ((id !== 15 && id !== 22) || !normal) return false
+    normalMatrix.getNormalMatrix(hit.object.matrixWorld)
+    return surfaceNormal.copy(normal).applyNormalMatrix(normalMatrix).y > 0.8
+  }
+  function highlight(id: Interaction | null, ground = false) {
     if (id !== hover) hoverMoving = true
     hover = id
     for (const pin of pins) pin.classList.toggle('hovered', pin.dataset.object === id)
-    canvas.style.cursor = id ? 'pointer' : 'grab'
+    canvas.style.cursor = id ? 'pointer' : ground ? 'crosshair' : 'grab'
   }
-  canvas.addEventListener('pointerdown', (e) => {
-    pointers.add(e.pointerId)
-    pressed = pointers.size === 1 ? { x: e.clientX, y: e.clientY } : null
-  })
-  canvas.addEventListener('pointermove', (e) => {
-    if (pressed) {
-      if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 4)
-        director.interrupt()
-      canvas.style.cursor = 'grabbing'
-      return
-    }
-    if (e.pointerType === 'mouse') highlight(objectAt(e)?.userData.corner ?? null)
-  })
-  canvas.addEventListener('pointerup', (e) => {
-    pointers.delete(e.pointerId)
-    if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5) {
-      const hit = objectAt(e)
-      const id: Interaction | undefined = hit?.userData.corner
-      if (id === 'window' || id === 'lamp') toggleFixture(id)
-      else if (id) {
-        const book =
-          id === 'books' && hit && assetId(hit) >= 53
-            ? new THREE.Box3().setFromObject(hit).getCenter(new THREE.Vector3())
-            : undefined
-        inspect(id, book)
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      pointers.add(e.pointerId)
+      pressed =
+        pointers.size === 1 && e.button === 0
+          ? { x: e.clientX, y: e.clientY, id: e.pointerId }
+          : null
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointermove',
+    (e) => {
+      if (pointers.size) {
+        if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 4) {
+          pressed = null
+          director.interrupt()
+          canvas.style.cursor = 'grabbing'
+        }
+        return
       }
-    }
-    pressed = null
-    highlight(null)
-  })
-  canvas.addEventListener('pointercancel', (e) => {
-    pointers.delete(e.pointerId)
-    pressed = null
-    highlight(null)
-  })
-  canvas.addEventListener('pointerleave', () => {
-    if (hover) highlight(null)
-  })
+      if (e.pointerType === 'mouse') {
+        const hit = hitAt(e)
+        highlight(
+          hit?.object.userData.corner ?? null,
+          !!(character && hit && isGround(hit)),
+        )
+      }
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointerup',
+    (e) => {
+      pointers.delete(e.pointerId)
+      if (
+        e.button === 0 &&
+        pressed?.id === e.pointerId &&
+        Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= 4
+      ) {
+        const hit = hitAt(e)
+        const object = hit?.object
+        const id: Interaction | undefined = object?.userData.corner
+        if (id === 'window' || id === 'lamp') toggleFixture(id)
+        else if (id) {
+          const book =
+            id === 'books' && object && assetId(object) >= 53
+              ? new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3())
+              : undefined
+          inspect(id, book)
+        } else if (character && hit && isGround(hit) && !character.walkTo(hit.point)) {
+          characterEvents.onBlocked()
+        }
+      }
+      pressed = null
+      highlight(null)
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointercancel',
+    (e) => {
+      pointers.delete(e.pointerId)
+      pressed = null
+      highlight(null)
+    },
+    { signal },
+  )
+  canvas.addEventListener('pointerleave', () => highlight(null), { signal })
   controls.addEventListener('change', () => {
     dirty = true
   })
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   function toggleFixture(fixture: 'window' | 'lamp') {
     if (fixture === 'window') closed = !closed
     else lampOn = !lampOn
@@ -294,28 +448,53 @@ export async function mountRoom(
     director.inspect(subject, point)
     onOpen(subject)
   }
-  canvas.addEventListener('wheel', () => director.interrupt(), { passive: true })
-  canvas.addEventListener('keydown', (event) => {
-    if (event.key === '0') {
-      event.preventDefault()
-      onReset()
-      return
-    }
-    if (director.key(event)) dirty = true
-  })
+  canvas.addEventListener('wheel', () => director.interrupt(), { passive: true, signal })
+  canvas.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === '0') {
+        event.preventDefault()
+        onReset()
+        return
+      }
+      if (director.key(event)) dirty = true
+    },
+    { signal },
+  )
   let lastWindowFrame = 0
   let last = performance.now(),
     transitionTime = 0,
-    visible = true
-  new IntersectionObserver((entries) => {
+    visible = true,
+    frame = 0
+  function resetFrameTime() {
+    last = performance.now()
+    dirty = true
+  }
+  document.addEventListener('visibilitychange', resetFrameTime, { signal })
+  const visibilityObserver = new IntersectionObserver((entries) => {
     visible = entries[0].isIntersecting
-    if (visible) dirty = true
-  }).observe(host)
+    resetFrameTime()
+  })
+  visibilityObserver.observe(host)
+  signal.addEventListener(
+    'abort',
+    () => {
+      cancelAnimationFrame(frame)
+      resizeObserver.disconnect()
+      visibilityObserver.disconnect()
+      character?.dispose()
+      rooflines.dispose()
+      disposeRoom()
+    },
+    { once: true },
+  )
   function render(now: number) {
-    requestAnimationFrame(render)
-    const dt = Math.min((now - last) / 1000, 0.08)
+    frame = requestAnimationFrame(render)
+    const dt = Math.max(0, Math.min((now - last) / 1000, 0.08))
     last = now
     if (document.hidden || !visible) return
+    const characterMoving = character?.update(dt)
+    if (characterMoving) renderer.shadowMap.needsUpdate = true
     const t = reduced ? 1 : 1 - Math.exp(-dt * 6)
     if (director.tick(now)) dirty = true
     controls.update()
@@ -346,6 +525,7 @@ export async function mountRoom(
         if (color) light.color.lerp(colorTarget.setHex(color), t)
       }
       nightSky.value += ((mode === 'night' ? 1 : 0) - nightSky.value) * t
+      updateCharacterFill()
       setStripLights(nightSky.value)
       if (diffuser)
         diffuser.emissiveIntensity +=
@@ -376,7 +556,7 @@ export async function mountRoom(
       dirty = true
     }
     const animateWindow = !reduced && closure < 1 && now - lastWindowFrame >= 100
-    if (!dirty && !animateWindow) return
+    if (!dirty && !animateWindow && !characterMoving) return
     if (animateWindow) {
       cloudTime.value = now / 1000
       lastWindowFrame = now
@@ -394,8 +574,10 @@ export async function mountRoom(
     }
     dirty = false
   }
-  render(performance.now())
+  frame = requestAnimationFrame(render)
+  void mountCharacter()
   return {
+    commandCharacter: (command) => character?.command(command) ?? false,
     reset: director.reset,
     inspect,
     releaseFocus: director.release,

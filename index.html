@@ -30,6 +30,15 @@
       <button class="panel-close tool" id="close-detail" aria-label="关闭" title="关闭"><i data-icon="close"></i></button>
       <div id="panel-content"></div>
     </aside>
+    <div class="character-tools">
+      <p id="character-status" role="status">正在加载角色</p>
+      <div id="character-actions" class="glass" role="group" aria-label="角色操作" data-state="loading" hidden>
+        <button type="button" data-command="chair" disabled>坐下</button>
+        <button type="button" data-command="bed" disabled>躺下</button>
+        <button type="button" data-command="stand" disabled>起身</button>
+        <button type="button" data-command="reset" disabled>复位</button>
+      </div>
+    </div>
     <p id="status" class="sr-only" role="status"></p>
   </main>
   <div id="arrival" class="fixed inset-0 z-20 grid place-items-center" role="status" aria-label="正在加载小屋">

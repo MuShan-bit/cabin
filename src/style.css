@@ -121,6 +121,48 @@ i[data-icon] svg {
   width: 17px;
   height: 17px;
 }
+.character-tools {
+  position: absolute;
+  z-index: 8;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+#character-actions:not([hidden]) {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 15px;
+  pointer-events: auto;
+}
+#character-actions button {
+  min-width: 51px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#character-actions button:enabled:hover {
+  color: #ffe0ba;
+  background: #49413a;
+}
+#character-actions button:disabled {
+  color: #b1a49c;
+  cursor: default;
+}
+#character-status:not(:empty) {
+  border-radius: 9px;
+  padding: 4px 9px;
+  background: #25252ae6;
+  color: #ffe4c5;
+  font-size: 12px;
+  white-space: nowrap;
+}
 .pin {
   pointer-events: auto;
   position: absolute;
