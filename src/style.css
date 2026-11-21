@@ -29,8 +29,8 @@ canvas:focus-visible {
 }
 #stage {
   background:
-    radial-gradient(ellipse at 72% 20%, #fbefd080, transparent 40%),
-    linear-gradient(#728e9b, #b4c1ba 48%, #7e8f88 68%, #394b49);
+    radial-gradient(ellipse at 73% 14%, #fff0c644, transparent 36%),
+    linear-gradient(#589dd1, #a9d9ef 46%, #88bdd7 68%, #507f9a);
   transition: background-color 0.7s;
 }
 #stage:before {
@@ -417,7 +417,6 @@ i[data-icon] svg {
   contain: strict;
   --orb: #fff4d6;
   --orb-glow: #ffedc144;
-  --mist: #d6ddcf;
   --leaf: #8b9e60;
 }
 body[data-light="dusk"] #exterior {
@@ -503,6 +502,9 @@ body[data-light="dusk"] .exterior-stars {
     );
   filter: blur(22px);
   animation: cloud-drift 24s ease-in-out infinite alternate-reverse;
+}
+body[data-light="day"] .exterior-haze {
+  display: none;
 }
 .exterior-reflection {
   position: absolute;

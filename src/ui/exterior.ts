@@ -74,7 +74,7 @@ function paintClouds(canvas: HTMLCanvasElement, mode: Daylight['mode']) {
   const ink = context2D(canvas)
   const random = randomSource()
   const color = {
-    day: ['243, 242, 225', '153, 180, 181'],
+    day: ['255, 255, 255', '223, 239, 252'],
     dusk: ['255, 186, 151', '115, 109, 142'],
     night: ['109, 134, 176', '40, 60, 99'],
   }[mode]

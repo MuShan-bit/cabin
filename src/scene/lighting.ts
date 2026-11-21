@@ -1,17 +1,17 @@
 export const lighting = {
   day: {
-    sky: 0.9,
-    key: 0.65,
-    sun: 3.5,
+    sky: 1.1,
+    key: 0.95,
+    sun: 4,
     lamp: 1.1,
     screen: 0.65,
     window: 1.22,
     windowFill: 9.5,
     reflection: 0.23,
-    keyColor: 0xffeee0,
+    keyColor: 0xfff5e9,
     skyColor: 0xe2f4ff,
-    sunColor: 0xffdfb0,
-    tint: 0xfff7e4,
+    sunColor: 0xffe9c9,
+    tint: 0xfffcf4,
   },
   dusk: {
     sky: 0.64,

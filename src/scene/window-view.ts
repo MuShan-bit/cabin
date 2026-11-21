@@ -34,7 +34,7 @@ ${shader.vertexShader}`.replace(
       vec3 buildingColor(sampler2D artwork, vec2 uv) {
         vec3 city = texture2D(artwork, uv).rgb;
         float value = dot(city, vec3(.28, .57, .15));
-        vec3 day = vec3(.068, .11, .17) + sqrt(value) * vec3(.54, .65, .76);
+        vec3 day = vec3(.043, .086, .14) + sqrt(value) * vec3(.44, .57, .70);
         vec3 night = vec3(.009, .015, .034) + sqrt(value) * vec3(.07, .11, .20);
         float lamps = smoothstep(.18, .58, city.g) * smoothstep(.15, .38, city.r - city.b);
         float glow = .87 + .13 * sin(cloudTime * .19 + dot(floor(uv * 80.), vec2(9.2, 4.7)));
@@ -50,15 +50,15 @@ ${shader.vertexShader}`.replace(
       vec2 farUv = pane * vec2(.67, .73) + vec2(.50, .56) + windowAngle * vec2(.18, .19);
       vec2 nearUv = pane * vec2(.51, .74) + vec2(.61, .69) + windowAngle * vec2(.065, .075);
 
-      // Use the cloud-only upper part of the panorama, fading into haze at the horizon.
+      // Use the cloud-only upper part of the panorama to shade the sky.
       float cloudX = 1. - abs(mod(skyUv.x + cloudTime * .007, 2.) - 1.);
       float cloudY = clamp(.09 + skyUv.y * .60, 0., .42);
       vec3 clouds = texture2D(emissiveMap, vec2(cloudX, cloudY)).rgb;
       float haze = smoothstep(.38, .64, skyUv.y);
       float crest = smoothstep(.12, .78, clouds.r);
       vec3 sunset = mix(clouds, vec3(1.32, .46, .085), haze);
-      vec3 blue = mix(vec3(.15, .43, .75), vec3(.84, .94, 1.05), crest * .82);
-      blue = mix(blue, vec3(.76, .87, .96), haze);
+      vec3 blue = mix(vec3(.055, .32, .81), vec3(.84, .94, 1.05), crest * .65);
+      blue = mix(blue, vec3(.24, .57, .88), haze * .65);
       vec3 night = mix(vec3(.008, .017, .055), vec3(.052, .077, .14), crest);
       night = mix(night, vec3(.1, .12, .21), haze);
       vec3 sky = mix(mix(sunset, blue, daySky), night, nightSky);
