@@ -50,12 +50,4 @@ export const content = {
     intro: '',
     body: () => '<time class="clock-readout"></time><p class="clock-date"></p>',
   },
-  about: {
-    art: 'cabin',
-    title: '你好，我是木杉。',
-    intro:
-      '我喜欢代码、细小的物件，还有一天快要结束时的光。把这些喜欢的东西放进同一个房间，就有了这间数字小屋。',
-    body: () =>
-      '<p>工作台上放作品，书架上收灵感，耳机里留着写代码时的环境音。希望你在这里，也能找到一个喜欢的角落。</p><div class="about-tags"><span>创意编程</span><span>三维设计</span><span>声音收藏</span></div>',
-  },
 }

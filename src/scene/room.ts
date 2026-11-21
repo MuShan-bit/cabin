@@ -21,7 +21,7 @@ const anchorPoints = {
   clock: [-2.49, 1.38, -0.65],
   window: [-2.72, 2.45, 0.26],
   lamp: [-1.63, 1.4, -2.41],
-  desk: [0.09, 1.76, -2.2],
+  desk: [-0.334, 1.42, -2.38],
   books: [-2.22, 1.86, -2.02],
   music: [1.11, 2.61, -2.57],
 }
@@ -29,7 +29,7 @@ const colorTarget = new THREE.Color()
 export async function mountRoom(
   host: HTMLElement,
   pins: HTMLElement[],
-  onOpen: (subject: Subject) => void,
+  onInspect: (subject: Subject | null) => void,
   onReset: () => void,
   onFixture: (fixture: 'window' | 'lamp', active: boolean) => void,
   characterEvents: CharacterEvents,
@@ -281,6 +281,10 @@ export async function mountRoom(
   resizeObserver.observe(host)
   resize()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const foliage = gltf.scene.getObjectByName('E041_Root')
+  const foliageRest = foliage?.rotation.z ?? 0
+  const swayDuration = 1.2
+  let swayTime = swayDuration
   let character: CharacterController | undefined
   const characterMaterials = new Set<THREE.MeshStandardMaterial>()
   function updateCharacterFill() {
@@ -320,7 +324,7 @@ export async function mountRoom(
       updateCharacterFill()
       canvas.setAttribute(
         'aria-label',
-        '三维小屋，点击地面让角色行走，方向键旋转，加减键缩放，零键复位',
+        '三维小屋，点击地面行走，点击椅子坐下，点击床躺下，方向键旋转，加减键缩放，零键复位',
       )
       renderer.shadowMap.needsUpdate = true
       dirty = true
@@ -409,7 +413,17 @@ export async function mountRoom(
         const object = hit?.object
         const id: Interaction | undefined = object?.userData.corner
         if (id === 'window' || id === 'lamp') toggleFixture(id)
-        else if (id) {
+        else if (id === 'chair' || id === 'bed') {
+          const rest = id === 'chair' ? 'seated' : 'lying'
+          if (character && character.state !== rest && !character.command(id)) {
+            characterEvents.onBlocked()
+          }
+        } else if (id === 'painting') {
+          onInspect(null)
+          director.focusPainting()
+        } else if (id === 'plant') {
+          if (!reduced && swayTime >= swayDuration) swayTime = 0
+        } else if (id) {
           const book =
             id === 'books' && object && assetId(object) >= 53
               ? new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3())
@@ -446,7 +460,7 @@ export async function mountRoom(
   }
   function inspect(subject: Subject, point?: THREE.Vector3) {
     director.inspect(subject, point)
-    onOpen(subject)
+    onInspect(subject)
   }
   canvas.addEventListener('wheel', () => director.interrupt(), { passive: true, signal })
   canvas.addEventListener(
@@ -494,6 +508,13 @@ export async function mountRoom(
     last = now
     if (document.hidden || !visible) return
     const characterMoving = character?.update(dt)
+    if (foliage && swayTime < swayDuration) {
+      swayTime = Math.min(swayTime + dt, swayDuration)
+      const amplitude = 0.1 * (1 - swayTime / swayDuration) ** 2
+      foliage.rotation.z = foliageRest + amplitude * Math.sin(swayTime * 12)
+      dirty = true
+      renderer.shadowMap.needsUpdate = true
+    }
     if (characterMoving) renderer.shadowMap.needsUpdate = true
     const t = reduced ? 1 : 1 - Math.exp(-dt * 6)
     if (director.tick(now)) dirty = true
@@ -575,9 +596,8 @@ export async function mountRoom(
     dirty = false
   }
   frame = requestAnimationFrame(render)
-  void mountCharacter()
+  await mountCharacter()
   return {
-    commandCharacter: (command) => character?.command(command) ?? false,
     reset: director.reset,
     inspect,
     releaseFocus: director.release,

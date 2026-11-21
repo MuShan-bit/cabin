@@ -50,7 +50,7 @@ type Phase =
   | { kind: 'aligning'; arrival: Arrival }
 
 export type CharacterState = Phase['kind']
-export type CharacterCommand = Furniture | 'stand' | 'reset'
+type CharacterCommand = Furniture | 'stand' | 'reset'
 
 const walkSpeed = 0.95
 const turnSpeed = 7.5
@@ -142,7 +142,7 @@ export class CharacterController {
   readonly object = new Group()
   private readonly mixer: AnimationMixer
   private readonly actions: Map<ClipName, AnimationAction>
-  private phase: Phase = { kind: 'standing' }
+  private phase: Phase
   private pending?: Intent
   private active?: AnimationAction
   private fade?: { from: Map<AnimationAction, number>; time: number; duration: number }
@@ -156,15 +156,18 @@ export class CharacterController {
     private readonly navigation: CharacterNavigation,
     private readonly onState: (state: CharacterState) => void,
     private readonly reduced: boolean,
+    initialPose: 'standing' | 'seated' = 'standing',
   ) {
     this.mixer = new AnimationMixer(model)
     this.actions = createActions(model, this.mixer, clips)
     this.object.name = 'Character'
     this.object.add(model)
-    this.object.position.copy(navigation.spawn)
-    this.object.rotation.y = navigation.spawnYaw
+    const chair = initialPose === 'seated' ? navigation.anchors.chair : undefined
+    this.object.position.copy(chair?.position ?? navigation.spawn)
+    this.object.rotation.y = chair?.yaw ?? navigation.spawnYaw
+    this.phase = { kind: initialPose }
     this.mixer.addEventListener('finished', this.onFinished)
-    this.play('idle')
+    this.play(restClips[initialPose])
     this.mixer.update(0)
     this.onState(this.state)
   }
@@ -376,7 +379,14 @@ export async function loadCharacter(
 ): Promise<CharacterController> {
   const { scene, animations } = await new GLTFLoader().loadAsync('/models/character.glb')
   try {
-    return new CharacterController(scene, animations, navigation, onState, reduced)
+    return new CharacterController(
+      scene,
+      animations,
+      navigation,
+      onState,
+      reduced,
+      'seated',
+    )
   } catch (error) {
     releaseModel(scene)
     throw error

@@ -71,7 +71,11 @@ function fixture() {
   return { group, clips, joint, geometry }
 }
 
-function controller(reduced = false, routes = navigation) {
+function controller(
+  reduced = false,
+  routes = navigation,
+  initialPose: 'standing' | 'seated' = 'standing',
+) {
   const { group, clips, joint, geometry } = fixture()
   const states: CharacterState[] = []
   const character = new CharacterController(
@@ -80,6 +84,7 @@ function controller(reduced = false, routes = navigation) {
     routes,
     (s) => states.push(s),
     reduced,
+    initialPose,
   )
   const step = (frames: number) => {
     for (let i = 0; i < frames; i++) character.update(frame)
@@ -90,6 +95,22 @@ function controller(reduced = false, routes = navigation) {
   }
   return { character, states, step, until, joint, geometry }
 }
+
+test('starts in the seated pose at the chair and can move to the bed and back', () => {
+  const { character, joint, states, until } = controller(false, navigation, 'seated')
+  expect(states).toEqual(['seated'])
+  expect(character.object.position).toEqual(chair)
+  expect(character.object.rotation.y).toBe(navigation.anchors.chair.yaw)
+  expect(joint.position.y).toBeCloseTo(0.4)
+
+  expect(character.command('bed')).toBe(true)
+  until('lying')
+  expect(character.object.position).toEqual(bed)
+  expect(character.command('chair')).toBe(true)
+  until('seated')
+  expect(character.object.position).toEqual(chair)
+  character.dispose()
+})
 
 test('replaces a live walking route and rejects an unreachable replacement', () => {
   const { character, step, until } = controller()

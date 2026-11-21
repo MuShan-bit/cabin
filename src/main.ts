@@ -1,4 +1,3 @@
-import type { CharacterCommand } from './scene/character'
 import { daylightAt } from './scene/sun'
 import type { CharacterAvailability, RoomController, Subject } from './scene/types'
 import { localTime, watchLocalTime } from './time'
@@ -9,7 +8,8 @@ import { getElement, getElements } from './ui/dom'
 
 const stage = getElement('#stage'),
   detail = getElement('#detail'),
-  panel = getElement('#panel-content')
+  panel = getElement('#panel-content'),
+  status = getElement('#status')
 const lifecycle = new AbortController()
 const { signal } = lifecycle
 let room: RoomController | undefined
@@ -50,8 +50,11 @@ function syncTime(now: Date) {
 const stopClock = watchLocalTime(syncTime)
 import.meta.hot?.dispose(stopClock)
 function closePanel() {
-  if (detail.inert) return
   room?.releaseFocus()
+  hidePanel()
+}
+function hidePanel() {
+  if (detail.inert) return
   stage.classList.remove('inspecting')
   getElement('#pins').inert = false
   delete detail.dataset.open
@@ -101,57 +104,18 @@ const markers = pins.map(({ id, label, x, y }) => {
   getElement('#pins').append(button)
   return button
 })
-const characterActions = getElement('#character-actions')
-const characterStatus = getElement('#character-status')
-const characterButtons = getElements<HTMLButtonElement>('#character-actions button')
-let noticeTimer = 0
-function showCharacterNotice(message: string, duration?: number) {
-  window.clearTimeout(noticeTimer)
-  characterStatus.textContent = message
-  if (duration) noticeTimer = window.setTimeout(() => showCharacterNotice(''), duration)
+const characterNotices: Partial<Record<CharacterAvailability, string>> = {
+  seated: '角色已坐下',
+  lying: '角色已躺下',
+  unavailable: '角色暂不可用',
 }
 function setCharacterState(state: CharacterAvailability) {
-  const focusedButton = characterButtons.find(
-    (button) => button === document.activeElement,
-  )
-  const unavailable = state === 'unavailable'
-  const loading = state === 'loading'
-  characterActions.dataset.state = state
-  characterActions.hidden = unavailable || loading
-  showCharacterNotice(unavailable ? '角色暂不可用' : loading ? '正在加载角色' : '')
-  for (const button of characterButtons) {
-    const command = button.dataset.command
-    button.disabled =
-      unavailable ||
-      loading ||
-      (command === 'chair' && state === 'seated') ||
-      (command === 'bed' && state === 'lying') ||
-      (command === 'stand' && (state === 'standing' || state === 'walking'))
-  }
-  if (focusedButton?.disabled && !characterActions.hidden) {
-    const next =
-      characterButtons.find(
-        (button) => button.dataset.command === 'stand' && !button.disabled,
-      ) ?? characterButtons.find((button) => !button.disabled)
-    next?.focus({ preventScroll: true })
-  }
-}
-for (const button of characterButtons) {
-  button.addEventListener(
-    'click',
-    () => {
-      if (!room?.commandCharacter(button.dataset.command as CharacterCommand)) {
-        showCharacterNotice('当前无法执行此操作', 2200)
-      }
-    },
-    { signal },
-  )
+  status.textContent = characterNotices[state] ?? ''
 }
 signal.addEventListener(
   'abort',
   () => {
     for (const marker of markers) marker.remove()
-    setCharacterState('loading')
   },
   { once: true },
 )
@@ -161,7 +125,7 @@ async function start() {
     room = await mountRoom(
       getElement('#canvas-slot'),
       markers,
-      openPanel,
+      (subject) => (subject ? openPanel(subject) : hidePanel()),
       () => {
         closePanel()
         room?.reset()
@@ -183,7 +147,9 @@ async function start() {
       },
       {
         onState: setCharacterState,
-        onBlocked: () => showCharacterNotice('无法到达该位置', 2200),
+        onBlocked: () => {
+          status.textContent = '无法到达该位置'
+        },
       },
       signal,
     )
@@ -194,8 +160,7 @@ async function start() {
     console.warn('小屋使用静态预览', error)
     stage.classList.add('fallback')
     for (const pin of getElements<HTMLButtonElement>('.fixture-pin')) pin.hidden = true
-    getElement('#status').textContent = '当前为静态预览'
-    setCharacterState('unavailable')
+    status.textContent = '当前为静态预览'
   }
   const arrival = document.querySelector<HTMLElement>('#arrival')
   if (arrival) await finishArrival(arrival)

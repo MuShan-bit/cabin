@@ -17,7 +17,10 @@ export function interactionFor(id: number): Interaction | null {
   if (id === 23 || id >= 53 || [16, 37, 38, 39, 40, 43, 44, 45, 46].includes(id))
     return 'books'
   if (id === 35 || id === 36) return 'music'
-  if (id >= 17 && id <= 21) return 'about'
-  if (id >= 24 && id <= 33) return 'desk'
+  if ((id >= 17 && id <= 21) || id === 52) return 'bed'
+  if (id === 25) return 'chair'
+  if (id === 29 || id === 33) return 'desk'
+  if (id === 34) return 'painting'
+  if (id === 41 || id === 42) return 'plant'
   return null
 }
