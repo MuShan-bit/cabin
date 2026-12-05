@@ -5,8 +5,6 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { rigBlinds } from './blinds'
 import { createCameraDirector } from './camera'
-import { type CharacterController, loadCharacter } from './character'
-import { arrangeCharacterChair, createCharacterNavigation } from './character-navigation'
 import { bindClockFace } from './clock'
 import { lighting } from './lighting'
 import { createSurfaceEffects } from './materials'
@@ -14,7 +12,7 @@ import { assetId, interactionFor } from './objects'
 import { installStripLights } from './strip-lights'
 import { daylightAt } from './sun'
 import { displayTexture, shadowTexture } from './textures'
-import type { CharacterEvents, Interaction, RoomController, Subject } from './types'
+import type { Interaction, RoomController, Subject } from './types'
 import { bindWindowView } from './window-view'
 
 const anchorPoints = {
@@ -32,7 +30,6 @@ export async function mountRoom(
   onInspect: (subject: Subject | null) => void,
   onReset: () => void,
   onFixture: (fixture: 'window' | 'lamp', active: boolean) => void,
-  characterEvents: CharacterEvents,
   signal: AbortSignal,
 ): Promise<RoomController> {
   signal.throwIfAborted()
@@ -164,8 +161,10 @@ export async function mountRoom(
     canvas.remove()
   }
   const [roomResult, windowResult] = await Promise.allSettled([
-    new GLTFLoader().loadAsync('/models/room.glb'),
-    new THREE.TextureLoader().loadAsync('/art/window-rooflines.png'),
+    new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/room.glb`),
+    new THREE.TextureLoader().loadAsync(
+      `${import.meta.env.BASE_URL}art/window-rooflines.png`,
+    ),
   ])
   if (roomResult.status === 'fulfilled') scene.add(roomResult.value.scene)
   if (
@@ -285,59 +284,6 @@ export async function mountRoom(
   const foliageRest = foliage?.rotation.z ?? 0
   const swayDuration = 1.2
   let swayTime = swayDuration
-  let character: CharacterController | undefined
-  const characterMaterials = new Set<THREE.MeshStandardMaterial>()
-  function updateCharacterFill() {
-    const fill = 0.02 * closure + nightSky.value * (0.045 + 0.135 * closure)
-    for (const material of characterMaterials) material.emissiveIntensity = fill
-  }
-  async function mountCharacter() {
-    let restoreChair: (() => void) | undefined
-    try {
-      restoreChair = arrangeCharacterChair(gltf.scene)
-      const navigation = createCharacterNavigation(gltf.scene)
-      const loaded = await loadCharacter(
-        navigation,
-        (state) => {
-          if (character && !signal.aborted) characterEvents.onState(state)
-        },
-        reduced,
-      )
-      if (signal.aborted) {
-        loaded.dispose()
-        return
-      }
-      character = loaded
-      scene.add(character.object)
-      character.object.traverse((node) => {
-        if (!(node instanceof THREE.Mesh)) return
-        for (const material of [node.material].flat()) {
-          if (
-            !(material instanceof THREE.MeshStandardMaterial) ||
-            material.emissive.getHex()
-          )
-            continue
-          material.emissive.copy(material.color)
-          characterMaterials.add(material)
-        }
-      })
-      updateCharacterFill()
-      canvas.setAttribute(
-        'aria-label',
-        '三维小屋，点击地面行走，点击椅子坐下，点击床躺下，方向键旋转，加减键缩放，零键复位',
-      )
-      renderer.shadowMap.needsUpdate = true
-      dirty = true
-      characterEvents.onState(character.state)
-    } catch (error) {
-      if (signal.aborted) return
-      restoreChair?.()
-      renderer.shadowMap.needsUpdate = true
-      dirty = true
-      console.warn('角色加载失败', error)
-      characterEvents.onState('unavailable')
-    }
-  }
   const pointer = new THREE.Vector2(),
     ray = new THREE.Raycaster()
   let pressed: { x: number; y: number; id: number } | null = null,
@@ -353,20 +299,11 @@ export async function mountRoom(
     ray.setFromCamera(pointer, camera)
     return ray.intersectObjects(pickables, false)[0]
   }
-  const surfaceNormal = new THREE.Vector3(),
-    normalMatrix = new THREE.Matrix3()
-  function isGround(hit: THREE.Intersection) {
-    const id = assetId(hit.object)
-    const normal = hit.face?.normal
-    if ((id !== 15 && id !== 22) || !normal) return false
-    normalMatrix.getNormalMatrix(hit.object.matrixWorld)
-    return surfaceNormal.copy(normal).applyNormalMatrix(normalMatrix).y > 0.8
-  }
-  function highlight(id: Interaction | null, ground = false) {
+  function highlight(id: Interaction | null) {
     if (id !== hover) hoverMoving = true
     hover = id
     for (const pin of pins) pin.classList.toggle('hovered', pin.dataset.object === id)
-    canvas.style.cursor = id ? 'pointer' : ground ? 'crosshair' : 'grab'
+    canvas.style.cursor = id ? 'pointer' : 'grab'
   }
   canvas.addEventListener(
     'pointerdown',
@@ -392,10 +329,7 @@ export async function mountRoom(
       }
       if (e.pointerType === 'mouse') {
         const hit = hitAt(e)
-        highlight(
-          hit?.object.userData.corner ?? null,
-          !!(character && hit && isGround(hit)),
-        )
+        highlight(hit?.object.userData.corner ?? null)
       }
     },
     { signal },
@@ -413,12 +347,7 @@ export async function mountRoom(
         const object = hit?.object
         const id: Interaction | undefined = object?.userData.corner
         if (id === 'window' || id === 'lamp') toggleFixture(id)
-        else if (id === 'chair' || id === 'bed') {
-          const rest = id === 'chair' ? 'seated' : 'lying'
-          if (character && character.state !== rest && !character.command(id)) {
-            characterEvents.onBlocked()
-          }
-        } else if (id === 'painting') {
+        else if (id === 'painting') {
           onInspect(null)
           director.focusPainting()
         } else if (id === 'plant') {
@@ -429,8 +358,6 @@ export async function mountRoom(
               ? new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3())
               : undefined
           inspect(id, book)
-        } else if (character && hit && isGround(hit) && !character.walkTo(hit.point)) {
-          characterEvents.onBlocked()
         }
       }
       pressed = null
@@ -496,7 +423,6 @@ export async function mountRoom(
       cancelAnimationFrame(frame)
       resizeObserver.disconnect()
       visibilityObserver.disconnect()
-      character?.dispose()
       rooflines.dispose()
       disposeRoom()
     },
@@ -507,7 +433,6 @@ export async function mountRoom(
     const dt = Math.max(0, Math.min((now - last) / 1000, 0.08))
     last = now
     if (document.hidden || !visible) return
-    const characterMoving = character?.update(dt)
     if (foliage && swayTime < swayDuration) {
       swayTime = Math.min(swayTime + dt, swayDuration)
       const amplitude = 0.1 * (1 - swayTime / swayDuration) ** 2
@@ -515,7 +440,6 @@ export async function mountRoom(
       dirty = true
       renderer.shadowMap.needsUpdate = true
     }
-    if (characterMoving) renderer.shadowMap.needsUpdate = true
     const t = reduced ? 1 : 1 - Math.exp(-dt * 6)
     if (director.tick(now)) dirty = true
     controls.update()
@@ -546,7 +470,6 @@ export async function mountRoom(
         if (color) light.color.lerp(colorTarget.setHex(color), t)
       }
       nightSky.value += ((mode === 'night' ? 1 : 0) - nightSky.value) * t
-      updateCharacterFill()
       setStripLights(nightSky.value)
       if (diffuser)
         diffuser.emissiveIntensity +=
@@ -577,7 +500,7 @@ export async function mountRoom(
       dirty = true
     }
     const animateWindow = !reduced && closure < 1 && now - lastWindowFrame >= 100
-    if (!dirty && !animateWindow && !characterMoving) return
+    if (!dirty && !animateWindow) return
     if (animateWindow) {
       cloudTime.value = now / 1000
       lastWindowFrame = now
@@ -596,7 +519,6 @@ export async function mountRoom(
     dirty = false
   }
   frame = requestAnimationFrame(render)
-  await mountCharacter()
   return {
     reset: director.reset,
     inspect,

@@ -1,5 +1,5 @@
 import { daylightAt } from './scene/sun'
-import type { CharacterAvailability, RoomController, Subject } from './scene/types'
+import type { RoomController, Subject } from './scene/types'
 import { localTime, watchLocalTime } from './time'
 import { finishArrival } from './ui/arrival'
 import { content } from './ui/content'
@@ -21,7 +21,9 @@ function openPanel(subject: Subject) {
   if (detail.inert)
     previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null
-  const art = item.art ? `<img class="panel-art" src="/art/${item.art}.png" alt="">` : ''
+  const art = item.art
+    ? `<img class="panel-art" src="${import.meta.env.BASE_URL}art/${item.art}.png" alt="">`
+    : ''
   panel.innerHTML = `${art}<h2 id="panel-title">${item.title}</h2>${item.intro ? `<p>${item.intro}</p>` : ''}${item.body()}`
   if (subject === 'clock') updateClockPanel(new Date())
   if (!detail.inert && !matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -104,14 +106,6 @@ const markers = pins.map(({ id, label, x, y }) => {
   getElement('#pins').append(button)
   return button
 })
-const characterNotices: Partial<Record<CharacterAvailability, string>> = {
-  seated: '角色已坐下',
-  lying: '角色已躺下',
-  unavailable: '角色暂不可用',
-}
-function setCharacterState(state: CharacterAvailability) {
-  status.textContent = characterNotices[state] ?? ''
-}
 signal.addEventListener(
   'abort',
   () => {
@@ -144,12 +138,6 @@ async function start() {
         button.setAttribute('aria-pressed', String(active))
         const caption = button.querySelector('span')
         if (caption) caption.textContent = label
-      },
-      {
-        onState: setCharacterState,
-        onBlocked: () => {
-          status.textContent = '无法到达该位置'
-        },
       },
       signal,
     )
